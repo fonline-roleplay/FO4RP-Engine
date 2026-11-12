@@ -404,8 +404,6 @@ int main( int argc, char* argv[] )
 
     Buf = Str::Duplicate( errors.String.c_str() );
 
-	delete ScriptPreprocessor;
-
     if( res )
     {
         printf( "Unable to preprocess. Errors:\n%s\n", Buf );
@@ -562,6 +560,8 @@ int main( int argc, char* argv[] )
 
     // Clean up
     Engine->Release();
+    delete ScriptPreprocessor;
+    ScriptPreprocessor = NULL;
     if( Buf )
         delete Buf;
     Buf = NULL;
