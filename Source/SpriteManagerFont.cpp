@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "SpriteManager.h"
 #include "Crypt.h"
+#include <cerrno>
 
 #define FONT_BUF_LEN          ( 0x5000 )
 #define FONT_MAX_LINES        ( 1000 )
@@ -638,10 +639,11 @@ void FormatText( FontFormatInfo& fi, int fmt_type )
     char* str_ = str;
     char* big_buf = Str::GetBigBuf();
     big_buf[ 0 ] = 0;
+    const bool preview = FLAG( flags, FT_COLOR_PREVIEW );
     if( fmt_type == FORMAT_TYPE_DRAW && !FLAG( flags, FT_NO_COLORIZE ) )
         dots = fi.ColorDots;
 
-    while( *str_ )
+    while( !preview && *str_ )
     {
         char* s0 = str_;
         Str::GoTo( str_, '|' );
@@ -668,7 +670,8 @@ void FormatText( FontFormatInfo& fi, int fmt_type )
         str_++;
     }
 
-    Str::Copy( str, FONT_BUF_LEN, big_buf );
+    if( !preview )
+        Str::Copy( str, FONT_BUF_LEN, big_buf );
 
     // Skip lines
     uint skip_line = ( FLAG( flags, FT_SKIPLINES( 0 ) ) ? flags >> 16 : 0 );
@@ -753,7 +756,7 @@ void FormatText( FontFormatInfo& fi, int fmt_type )
                     i_advance = 1;
                     Str::Insert( &str[ i ], "\n" );
                     if( fmt_type == FORMAT_TYPE_DRAW )
-                        for( int k = MAX_FOTEXT - 1; k > i; k-- )
+                        for( int k = MAX_FOTEXT - 1; k > i + ( preview ? (int) offs_col : 0 ); k-- )
                             fi.ColorDots[ k ] = fi.ColorDots[ k - 1 ];
                 }
 
@@ -1001,7 +1004,63 @@ void FormatText( FontFormatInfo& fi, int fmt_type )
         cury = r.B - ( fi.LinesAll * font->LineHeight + ( fi.LinesAll - 1 ) * font->YAdvance );
 }
 
+static void PrepareColorPreview( FontFormatInfo& fi, int caret, const UIntVec* colors )
+{
+    string markup = fi.PStr;
+    const bool has_caret = caret >= 0 && (size_t) caret < markup.size();
+    if( has_caret )
+        markup.erase( caret, 1 );
+
+    // Script transitions use Unicode character indices. The font layout uses
+    // byte offsets into the UTF-8 string, including the synthetic caret.
+    if( colors )
+    {
+        size_t byte = 0;
+        uint character = 0;
+        for( size_t i = 0; i + 1 < colors->size(); i += 2 )
+        {
+            const uint target = ( *colors )[ i ];
+            while( character < target && byte < markup.size() )
+            {
+                uint length;
+                Str::DecodeUTF8( markup.c_str() + byte, &length );
+                byte += MAX( length, 1u );
+                ++character;
+            }
+            if( character != target || byte >= markup.size() )
+                continue;
+            const size_t start = byte + ( has_caret && (size_t) caret < byte ? 1 : 0 );
+            const uint color = ( *colors )[ i + 1 ];
+            fi.ColorDots[ start ] = color ? color : ( fi.DefColor ? fi.DefColor : COLOR_TEXT );
+        }
+    }
+
+    for( size_t pos = markup.find( '|' ); pos != string::npos; pos = markup.find( '|', pos + 1 ) )
+    {
+        const char* number = markup.c_str() + pos + 1;
+        if( *number < '0' || *number > '9' )
+            continue;
+        char* end;
+        errno = 0;
+        const unsigned long value = strtoul( number, &end, 0 );
+        if( errno == ERANGE || value > 0xFFFFFFFFUL || end == number || *end != ' ' )
+            continue; // Leave incomplete or invalid markup literal.
+
+        // Map the color change back to the visible string. The caret itself
+        // must not interrupt a tag while the player edits inside it.
+        size_t start = end - markup.c_str() + 1;
+        if( has_caret && (size_t) caret < start )
+            ++start;
+        fi.ColorDots[ start ] = (uint) value;
+    }
+}
+
 bool SpriteManager::DrawStr( const Rect& r, const char* str, uint flags, uint color /* = 0 */, int num_font /* = -1 */ )
+{
+    return DrawStr( r, str, flags, color, num_font, -1 );
+}
+
+bool SpriteManager::DrawStr( const Rect& r, const char* str, uint flags, uint color, int num_font, int preview_caret, const UIntVec* preview_colors )
 {
     // Check
     if( !str || !str[ 0 ] )
@@ -1019,6 +1078,8 @@ bool SpriteManager::DrawStr( const Rect& r, const char* str, uint flags, uint co
     static FontFormatInfo fi;
     fi.Init( font, flags, r, str );
     fi.DefColor = color;
+    if( FLAG( flags, FT_COLOR_PREVIEW ) && !FLAG( flags, FT_NO_COLORIZE ) )
+        PrepareColorPreview( fi, preview_caret, preview_colors );
     FormatText( fi, FORMAT_TYPE_DRAW );
     if( fi.IsError )
         return false;

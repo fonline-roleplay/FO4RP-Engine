@@ -281,6 +281,7 @@ struct ClientScriptFunctions
     int MapMessage;
     int InMessage;
     int OutMessage;
+    int ChatInputPreview;
     int ToHit;
     int HitAim;
     int CombatResult;

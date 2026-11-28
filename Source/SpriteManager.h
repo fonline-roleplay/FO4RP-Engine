@@ -23,6 +23,7 @@
 #define FT_BORDERED                  ( 0x0200 )
 #define FT_SKIPLINES( l )             ( 0x0400 | ( ( l ) << 16 ) )
 #define FT_SKIPLINES_END( l )         ( 0x0800 | ( ( l ) << 16 ) )
+#define FT_COLOR_PREVIEW             ( 0x1000 )
 
 // Animation loading
 #define ANIM_DIR( d )                 ( ( d ) & 0xFF )
@@ -415,6 +416,7 @@ public:
     bool LoadFontFO( int index, const char* font_name );
     bool LoadFontBMF( int index, const char* font_name );
     bool DrawStr( const Rect& r, const char* str, uint flags, uint color = 0, int num_font = -1 );
+    bool DrawStr( const Rect& r, const char* str, uint flags, uint color = 0, int num_font = -1, int preview_caret = 0, const UIntVec* preview_colors = NULL );
     int  GetLinesCount( int width, int height, const char* str, int num_font = -1 );
     int  GetLinesHeight( int width, int height, const char* str, int num_font = -1 );
     int  GetLineHeight( int num_font = -1 );

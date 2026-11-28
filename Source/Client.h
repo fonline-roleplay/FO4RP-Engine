@@ -726,6 +726,9 @@ public:
 /************************************************************************/
     static bool ConsoleActive;
     string      ConsoleStr;
+    string      ConsolePreviewText;
+    int         ConsolePreviewSayType;
+    UIntVec     ConsolePreviewColors;
     uint        ConsoleCur;
     StrVec      ConsoleHistory;
     int         ConsoleHistoryCur;
@@ -733,6 +736,7 @@ public:
     string      ConsoleLastKeyText;
 
     void ConsoleDraw();
+    const UIntVec* GetConsolePreviewColors();
     void ConsoleKeyDown( uchar dik, const char* dik_text );
     void ConsoleKeyUp( uchar dik );
     void ConsoleProcess();

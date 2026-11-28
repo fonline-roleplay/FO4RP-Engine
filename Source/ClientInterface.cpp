@@ -552,6 +552,9 @@ int FOClient::InitIface()
     ConsoleLastKey = 0;
     ConsoleLastKeyText = "";
     ConsoleStr = "";
+    ConsolePreviewText.clear();
+    ConsolePreviewSayType = -1;
+    ConsolePreviewColors.clear();
     ConsoleCur = 0;
     ConsoleHistoryCur = 0;
 
@@ -2324,6 +2327,40 @@ void FOClient::UseMouseMove()
 // ==============================================================================================================================
 bool FOClient::ConsoleActive;
 
+static uchar GetConsoleSayType()
+{
+    return Keyb::CtrlDwn ? SAY_SHOUT : Keyb::AltDwn ? SAY_WHISP : Keyb::ShiftDwn ? SAY_RADIO : SAY_NORM;
+}
+
+const UIntVec* FOClient::GetConsolePreviewColors()
+{
+    if( ConsoleStr.empty() || !ClientFunctions.ChatInputPreview )
+        return NULL;
+
+    const int say_type = GetConsoleSayType();
+    if( ConsolePreviewText != ConsoleStr || ConsolePreviewSayType != say_type )
+    {
+        ConsolePreviewText = ConsoleStr;
+        ConsolePreviewSayType = say_type;
+        ConsolePreviewColors.clear();
+        if( CScriptArray* colors = Script::CreateArray( "uint[]" ) )
+        {
+            if( Script::PrepareContext( ClientFunctions.ChatInputPreview, _FUNC_, "Chat input preview" ) )
+            {
+                ScriptString* text = new ScriptString( ConsoleStr );
+                Script::SetArgObject( text );
+                Script::SetArgUInt( say_type );
+                Script::SetArgObject( colors );
+                if( Script::RunPrepared() )
+                    Script::AssignScriptArrayInVector( ConsolePreviewColors, colors );
+                text->Release();
+            }
+            colors->Release();
+        }
+    }
+    return &ConsolePreviewColors;
+}
+
 void FOClient::ConsoleDraw()
 {
     bool is_game_screen = ( IsMainScreen( SCREEN_GAME ) || IsMainScreen( SCREEN_GLOBAL_MAP ) );
@@ -2335,9 +2372,9 @@ void FOClient::ConsoleDraw()
     // Console
     if( ConsoleActive && IsMainScreen( SCREEN_GLOBAL_MAP ) )
     {
-        char* buf = (char*) Str::FormatBuf( "%s", ConsoleStr.c_str() );
-        Str::Insert( &buf[ ConsoleCur ], Timer::FastTick() % 800 < 400 ? "!" : "." );
-        SprMngr.DrawStr( GmapWPanel, buf, FT_NOBREAK );
+        string input = ConsoleStr;
+        input.insert( ConsoleCur, 1, Timer::FastTick() % 800 < 400 ? '!' : '.' );
+        SprMngr.DrawStr( GmapWPanel, input.c_str(), FT_NOBREAK | FT_COLOR_PREVIEW, 0, -1, ConsoleCur, GetConsolePreviewColors() );
     }
 
     // Help info
@@ -2433,14 +2470,7 @@ void FOClient::ConsoleKeyDown( uchar dik, const char* dik_text )
         }
         ConsoleHistoryCur = (int) ConsoleHistory.size();
 
-        if( Keyb::CtrlDwn )
-            Net_SendText( ConsoleStr.c_str(), SAY_SHOUT );
-        else if( Keyb::AltDwn )
-            Net_SendText( ConsoleStr.c_str(), SAY_WHISP );
-        else if( Keyb::ShiftDwn )
-            Net_SendText( ConsoleStr.c_str(), SAY_RADIO );
-        else
-            Net_SendText( ConsoleStr.c_str(), SAY_NORM );
+        Net_SendText( ConsoleStr.c_str(), GetConsoleSayType() );
 
         ConsoleStr = "";
         ConsoleCur = 0;
@@ -3488,17 +3518,18 @@ void FOClient::MessBoxDraw()
         Rect input_rect = MessBoxCurRectInput();
 
         string input = ConsoleStr;
-        input.insert( ConsoleCur, Timer::FastTick() % 800 < 400 ? "!" : "." );
-        string input_before_cursor = ConsoleStr.substr( 0, ConsoleCur );
-        input_before_cursor += "_";
+        input.insert( ConsoleCur, 1, Timer::FastTick() % 800 < 400 ? '!' : '.' );
+        const string input_through_cursor = input.substr( 0, ConsoleCur + 1 );
 
         const int text_width = MAX( input_rect.W(), 1 );
-        const int cursor_line = MAX( SprMngr.GetLinesCount( text_width, 0, input_before_cursor.c_str(), font ) - 1, 0 );
-        const int line_count = SprMngr.GetLinesCount( text_width, 0, input.c_str(), font );
+        int tw, th, lines;
+        SprMngr.GetTextInfo( text_width, 0, input_through_cursor.c_str(), font, FT_COLOR_PREVIEW, tw, th, lines );
+        const int cursor_line = MAX( lines - 1, 0 );
+        SprMngr.GetTextInfo( text_width, 0, input.c_str(), font, FT_COLOR_PREVIEW, tw, th, lines );
         const int visible_lines = GameOpt.NewChatFont ? 1 : MESSBOX_INPUT_LINES;
-        const int max_first_line = MAX( line_count - visible_lines, 0 );
+        const int max_first_line = MAX( lines - visible_lines, 0 );
         const int first_line = MIN( MAX( cursor_line - visible_lines + 1, 0 ), max_first_line );
-        SprMngr.DrawStr( input_rect, input.c_str(), first_line > 0 ? FT_SKIPLINES( first_line ) : 0, 0, font );
+        SprMngr.DrawStr( input_rect, input.c_str(), FT_COLOR_PREVIEW | ( first_line > 0 ? FT_SKIPLINES( first_line ) : 0 ), 0, font, ConsoleCur, GetConsolePreviewColors() );
     }
 
     MessBoxDrawEditor();

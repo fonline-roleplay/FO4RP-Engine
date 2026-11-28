@@ -9754,6 +9754,7 @@ bool FOClient::ReloadScripts()
         { &ClientFunctions.MapMessage, "map_message", "bool %s(string&,uint16&,uint16&,uint&,uint&)" },
         { &ClientFunctions.InMessage, "in_message", "bool %s(string&,int&,uint&,uint&)" },
         { &ClientFunctions.OutMessage, "out_message", "bool %s(string&,int&)" },
+        { &ClientFunctions.ChatInputPreview, "chat_input_preview", "void %s(const string&in,int,uint[]&)" },
         { &ClientFunctions.ToHit, "to_hit", "int %s(CritterCl&,CritterCl&,ProtoItem&,uint8)" },
         { &ClientFunctions.HitAim, "hit_aim", "void %s(uint8&)" },
         { &ClientFunctions.CombatResult, "combat_result", "void %s(uint[]&)" },
