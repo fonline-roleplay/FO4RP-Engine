@@ -3944,12 +3944,19 @@ void FOClient::LogLMouseDown()
         IfaceHold = IFACE_LOG_CREDITS;
     else if( IsCurInRect( LogBExit ) )
         IfaceHold = IFACE_LOG_EXIT;
+
+    if( IfaceHold == IFACE_LOG_PLAY__NEWGAME && !Singleplayer )
+        SndMngr.PlaySound( SND_BUTTON3_IN );
+    else if( IfaceHold == IFACE_LOG_PLAY__NEWGAME || IfaceHold == IFACE_LOG_REG__LOADGAME ||
+        IfaceHold == IFACE_LOG_OPTIONS || IfaceHold == IFACE_LOG_CREDITS || IfaceHold == IFACE_LOG_EXIT )
+        SndMngr.PlaySound( "NMSELEC0" );
 }
 
 void FOClient::LogLMouseUp()
 {
     if( IfaceHold == IFACE_LOG_PLAY__NEWGAME && IsCurInRect( LogBOk ) )
     {
+        SndMngr.PlaySound( Singleplayer ? "NMSELEC1" : SND_BUTTON3_OUT );
         if( !Singleplayer )
             LogTryConnect();
         else
@@ -3957,6 +3964,7 @@ void FOClient::LogLMouseUp()
     }
     else if( IfaceHold == IFACE_LOG_REG__LOADGAME && IsCurInRect( LogBReg ) )
     {
+        SndMngr.PlaySound( "NMSELEC1" );
         if( !Singleplayer )
             ShowMainScreen( SCREEN_REGISTRATION );
         else
@@ -3968,14 +3976,17 @@ void FOClient::LogLMouseUp()
     }
     else if( IfaceHold == IFACE_LOG_OPTIONS && IsCurInRect( LogBOptions ) )
     {
+        SndMngr.PlaySound( "NMSELEC1" );
         AddMess( FOMB_GAME, MsgGame->GetStr( STR_OPTIONS_NOT_AVIABLE ) );
     }
     else if( IfaceHold == IFACE_LOG_CREDITS && IsCurInRect( LogBCredits ) )
     {
+        SndMngr.PlaySound( "NMSELEC1" );
         ShowMainScreen( SCREEN_CREDITS );
     }
     else if( IfaceHold == IFACE_LOG_EXIT && IsCurInRect( LogBExit ) )
     {
+        SndMngr.PlaySound( "NMSELEC1" );
         TryExit();
     }
 
@@ -6377,6 +6388,11 @@ void FOClient::LmapLMouseDown()
         LmapVectY = GameOpt.MouseY - LmapY;
         IfaceHold = IFACE_LMAP_MAIN;
     }
+
+    if( IfaceHold == IFACE_LMAP_LOHI )
+        SndMngr.PlaySound( SND_BUTTON1_IN );
+    else if( IfaceHold == IFACE_LMAP_OK || IfaceHold == IFACE_LMAP_SCAN )
+        SndMngr.PlaySound( "IB1P1XX1" );
 }
 
 void FOClient::LmapMouseMove()
@@ -6400,10 +6416,12 @@ void FOClient::LmapLMouseUp()
 {
     if( IsCurInRect( LmapBOk, LmapX, LmapY ) && IfaceHold == IFACE_LMAP_OK )
     {
+        SndMngr.PlaySound( "IB1LU1X1" );
         ShowScreen( SCREEN_NONE );
     }
     if( IsCurInRect( LmapBScan, LmapX, LmapY ) && IfaceHold == IFACE_LMAP_SCAN )
     {
+        SndMngr.PlaySound( "IB1LU1X1" );
         LmapZoom = LmapZoom * 3 / 2;
         if( LmapZoom > 13 )
             LmapZoom = 2;
@@ -6411,6 +6429,7 @@ void FOClient::LmapLMouseUp()
     }
     if( IsCurInRect( LmapBLoHi, LmapX, LmapY ) && IfaceHold == IFACE_LMAP_LOHI )
     {
+        SndMngr.PlaySound( SND_BUTTON1_OUT );
         LmapSwitchHi = !LmapSwitchHi;
         LmapPrepareMap();
     }
@@ -7367,12 +7386,18 @@ void FOClient::SboxLMouseDown()
         SboxVectY = GameOpt.MouseY - SboxY;
         IfaceHold = IFACE_SBOX_MAIN;
     }
+
+    if( IfaceHold != IFACE_NONE && IfaceHold != IFACE_SBOX_MAIN )
+        SndMngr.PlaySound( "IB1P1XX1" );
 }
 
 void FOClient::SboxLMouseUp()
 {
-    if( !Chosen || ( IfaceHold == IFACE_SBOX_CANCEL && IsCurInRect( SboxBCancel, SboxX, SboxY ) ) )
+    const bool cancel = IfaceHold == IFACE_SBOX_CANCEL && IsCurInRect( SboxBCancel, SboxX, SboxY );
+    if( !Chosen || cancel )
     {
+        if( cancel )
+            SndMngr.PlaySound( "IB1LU1X1" );
         ShowScreen( SCREEN_NONE );
     }
     else
@@ -7400,6 +7425,7 @@ void FOClient::SboxLMouseUp()
             return;
         }
 
+        SndMngr.PlaySound( "IB1LU1X1" );
         if( ShowScreenType )
         {
             if( ShowScreenNeedAnswer )
@@ -7522,28 +7548,42 @@ void FOClient::MoptLMouseDown()
         IfaceHold = IFACE_MOPT_EXIT;
     else if( IsCurInRect( MoptResume, 0, 0 ) )
         IfaceHold = IFACE_MOPT_RESUME;
+
+    if( IfaceHold != IFACE_NONE )
+        SndMngr.PlaySound( "IB3P1XX1" );
 }
 
 void FOClient::MoptLMouseUp()
 {
     if( IfaceHold == IFACE_MOPT_SAVEGAME && Singleplayer && IsCurInRect( MoptSaveGame, 0, 0 ) )
     {
+        SndMngr.PlaySound( "IB3LU1X1" );
         SaveLoadLoginScreen = false;
         SaveLoadSave = true;
         ShowScreen( SCREEN__SAVE_LOAD );
     }
     else if( IfaceHold == IFACE_MOPT_LOADGAME && Singleplayer && IsCurInRect( MoptLoadGame, 0, 0 ) )
     {
+        SndMngr.PlaySound( "IB3LU1X1" );
         SaveLoadLoginScreen = false;
         SaveLoadSave = false;
         ShowScreen( SCREEN__SAVE_LOAD );
     }
     else if( IfaceHold == IFACE_MOPT_OPTIONS && IsCurInRect( MoptOptions, 0, 0 ) )
+    {
+        SndMngr.PlaySound( "IB3LU1X1" );
         AddMess( FOMB_GAME, MsgGame->GetStr( STR_OPTIONS_NOT_AVIABLE ) );
+    }
     else if( IfaceHold == IFACE_MOPT_EXIT && IsCurInRect( MoptExit, 0, 0 ) )
+    {
+        SndMngr.PlaySound( "IB3LU1X1" );
         NetDisconnect();
+    }
     else if( IfaceHold == IFACE_MOPT_RESUME && IsCurInRect( MoptResume, 0, 0 ) )
+    {
+        SndMngr.PlaySound( "IB3LU1X1" );
         ShowScreen( SCREEN_NONE );
+    }
 
     IfaceHold = IFACE_NONE;
 }
@@ -8064,6 +8104,14 @@ void FOClient::ChaLMouseDown( bool is_reg )
     if( !cr )
         return;
 
+    const auto examine = [this]( int picture, const char* title )
+    {
+        if( IfaceHold == IFACE_NONE && ( picture != ChaSkilldexPic || !Str::Compare( ChaName, title ) ) )
+            SndMngr.PlaySound( "ISDXXXX1" );
+        ChaSkilldexPic = picture;
+        Str::Copy( ChaName, title );
+    };
+
     // Special
     for( uint i = 0, j = (uint) ChaSpecialParams.size(); i < j; i++ )
     {
@@ -8077,6 +8125,17 @@ void FOClient::ChaLMouseDown( bool is_reg )
             if( IfaceHold )
             {
                 RegCurSpecial = i;
+                const int value = cr->Params[ param ];
+                if( IfaceHold == IFACE_REG_SPEC_MN && value > 1 )
+                    SndMngr.PlaySound( "IB1P1XX1" );
+                else if( IfaceHold == IFACE_REG_SPEC_PL && value < 10 )
+                {
+                    int unspent = GameOpt.StartSpecialPoints;
+                    for( const int special : ChaSpecialParams )
+                        unspent -= cr->ParamsReg[ special ];
+                    if( unspent > 0 )
+                        SndMngr.PlaySound( "IB1P1XX1" );
+                }
                 goto label_DrawSpecial;
             }
         }
@@ -8086,8 +8145,7 @@ void FOClient::ChaLMouseDown( bool is_reg )
             IsCurInRect( ChaWSpecialText, ChaX + ChaWSpecialNextX * i, ChaY + ChaWSpecialNextY * i ) )
         {
 label_DrawSpecial:
-            ChaSkilldexPic = SKILLDEX_PARAM( param );
-            Str::Copy( ChaName, MsgGame->GetStr( STR_PARAM_NAME_( param ) ) );
+            examine( SKILLDEX_PARAM( param ), MsgGame->GetStr( STR_PARAM_NAME_( param ) ) );
             Str::Copy( ChaDesc, MsgGame->GetStr( STR_PARAM_DESC_( param ) ) );
             return;
         }
@@ -8108,8 +8166,7 @@ label_DrawSpecial:
 		if( IsCurInRect( ChaWSkillName, ChaX + ChaWSkillNextX * visualRow, ChaY + ChaWSkillNextY * visualRow ) || IsCurInRect( ChaWSkillValue, ChaX + ChaWSkillNextX * visualRow, ChaY + ChaWSkillNextY * visualRow ) )
         {
 label_DrawSkill:
-            ChaSkilldexPic = SKILLDEX_PARAM( skill );
-            Str::Copy( ChaName, MsgGame->GetStr( STR_PARAM_NAME_( skill ) ) );
+            examine( SKILLDEX_PARAM( skill ), MsgGame->GetStr( STR_PARAM_NAME_( skill ) ) );
             Str::Copy( ChaDesc, MsgGame->GetStr( STR_PARAM_DESC_( skill ) ) );
 			ChaCurSkill = row;
             return;
@@ -8120,8 +8177,7 @@ label_DrawSkill:
     // Life
     if( IsCurInRect( ChaWDmgLife, ChaX, ChaY ) )
     {
-        ChaSkilldexPic = SKILLDEX_PARAM( ST_MAX_LIFE );
-        Str::Copy( ChaName, MsgGame->GetStr( STR_PARAM_NAME_( ST_MAX_LIFE ) ) );
+        examine( SKILLDEX_PARAM( ST_MAX_LIFE ), MsgGame->GetStr( STR_PARAM_NAME_( ST_MAX_LIFE ) ) );
         Str::Copy( ChaDesc, MsgGame->GetStr( STR_PARAM_DESC_( ST_MAX_LIFE ) ) );
         return;
     }
@@ -8132,8 +8188,7 @@ label_DrawSkill:
         int offs = i - DAMAGE_BEGIN;
         if( IsCurInRect( ChaWDmg, ChaX + ChaWDmgNextX * offs, ChaY + ChaWDmgNextY * offs ) )
         {
-            ChaSkilldexPic = SKILLDEX_PARAM( i );
-            Str::Copy( ChaName, MsgGame->GetStr( STR_PARAM_NAME_( i ) ) );
+            examine( SKILLDEX_PARAM( i ), MsgGame->GetStr( STR_PARAM_NAME_( i ) ) );
             Str::Copy( ChaDesc, MsgGame->GetStr( STR_PARAM_DESC_( i ) ) );
             return;
         }
@@ -8145,8 +8200,7 @@ label_DrawSkill:
         if( IsCurInRect( ChaWStatsName, ChaX + ChaWStatsNextX * i, ChaY + ChaWStatsNextY * i ) ||
             IsCurInRect( ChaWStatsValue, ChaX + ChaWStatsNextX * i, ChaY + ChaWStatsNextY * i ) )
         {
-            ChaSkilldexPic = SKILLDEX_PARAM( ShowStats[ i ] );
-            Str::Copy( ChaName, MsgGame->GetStr( STR_PARAM_NAME_( ShowStats[ i ] ) ) );
+            examine( SKILLDEX_PARAM( ShowStats[ i ] ), MsgGame->GetStr( STR_PARAM_NAME_( ShowStats[ i ] ) ) );
             Str::Copy( ChaDesc, MsgGame->GetStr( STR_PARAM_DESC_( ShowStats[ i ] ) ) );
             return;
         }
@@ -8183,8 +8237,7 @@ label_DrawSkill:
         {
 label_DrawTrait:
             RegTraitNum = k;
-            ChaSkilldexPic = SKILLDEX_PARAM( i );
-            Str::Copy( ChaName, MsgGame->GetStr( STR_PARAM_NAME_( i ) ) );
+            examine( SKILLDEX_PARAM( i ), MsgGame->GetStr( STR_PARAM_NAME_( i ) ) );
             Str::Copy( ChaDesc, MsgGame->GetStr( STR_PARAM_DESC_( i ) ) );
             return;
         }
@@ -8218,8 +8271,9 @@ label_DrawTrait:
                 ChaSkilldexPic = SKILLDEX_KILLS;
                 break;
             default:
-                break;
+                return;
             }
+            SndMngr.PlaySound( "IB1P1XX1" );
             return;
         }
 
@@ -8231,10 +8285,10 @@ label_DrawTrait:
             if( cur_line < (int) text.size() )
             {
                 SwitchElement& e = text[ cur_line ];
-                ChaSkilldexPic = e.PictureId;
-                Str::Copy( ChaName, MsgGame->GetStr( e.NameStrNum ) );
+                string title = MsgGame->GetStr( e.NameStrNum );
                 if( ChaCurSwitch == CHA_SWITCH_PERKS )
-                    Str::Append( ChaName, e.Addon );
+                    title += e.Addon;
+                examine( e.PictureId, title.c_str() );
                 Str::Copy( ChaDesc, MsgGame->GetStr( e.DescStrNum ) );
                 return;
             }
@@ -8244,54 +8298,75 @@ label_DrawTrait:
     // Holds
     if( !is_reg && IsCurInRect( ChaWLevel, ChaX, ChaY ) )
     {
-        ChaSkilldexPic = SKILLDEX_PARAM( ST_LEVEL );
-        Str::Copy( ChaName, MsgGame->GetStr( STR_PARAM_NAME_( ST_LEVEL ) ) );
+        examine( SKILLDEX_PARAM( ST_LEVEL ), MsgGame->GetStr( STR_PARAM_NAME_( ST_LEVEL ) ) );
         Str::Copy( ChaDesc, MsgGame->GetStr( STR_PARAM_DESC_( ST_LEVEL ) ) );
     }
     else if( !is_reg && IsCurInRect( ChaWExp, ChaX, ChaY ) )
     {
-        ChaSkilldexPic = SKILLDEX_PARAM( ST_EXPERIENCE );
-        Str::Copy( ChaName, MsgGame->GetStr( STR_PARAM_NAME_( ST_EXPERIENCE ) ) );
+        examine( SKILLDEX_PARAM( ST_EXPERIENCE ), MsgGame->GetStr( STR_PARAM_NAME_( ST_EXPERIENCE ) ) );
         Str::Copy( ChaDesc, MsgGame->GetStr( STR_PARAM_DESC_( ST_EXPERIENCE ) ) );
     }
     else if( !is_reg && IsCurInRect( ChaWNextLevel, ChaX, ChaY ) )
     {
-        ChaSkilldexPic = SKILLDEX_NEXT_LEVEL;
-        Str::Copy( ChaName, MsgGame->GetStr( STR_NEXT_LEVEL_NAME ) );
+        examine( SKILLDEX_NEXT_LEVEL, MsgGame->GetStr( STR_NEXT_LEVEL_NAME ) );
         Str::Copy( ChaDesc, MsgGame->GetStr( STR_NEXT_LEVEL_DESC ) );
     }
     else if( IsCurInRect( ChaBPrint, ChaX, ChaY ) )
         IfaceHold = IFACE_CHA_PRINT;
     else if( IsCurInRect( ChaBOk, ChaX, ChaY ) )
+    {
         IfaceHold = IFACE_CHA_OK;
+        SndMngr.PlaySound( "IB1P1XX1" );
+    }
     else if( IsCurInRect( ChaBCancel, ChaX, ChaY ) )
+    {
         IfaceHold = IFACE_CHA_CANCEL;
+        SndMngr.PlaySound( "IB1P1XX1" );
+    }
     else if( !is_reg && IsCurInRect( ChaBSwitchScrUp, ChaX, ChaY ) )
     {
         Timer::StartAccelerator( ACCELERATE_CHA_SW_SCRUP );
         IfaceHold = IFACE_CHA_SW_SCRUP;
+        if( ChaSwitchScroll[ ChaCurSwitch ] > 0 )
+            SndMngr.PlaySound( "IB1P1XX1" );
     }
     else if( !is_reg && IsCurInRect( ChaBSwitchScrDn, ChaX, ChaY ) )
     {
         Timer::StartAccelerator( ACCELERATE_CHA_SW_SCRDOWN );
         IfaceHold = IFACE_CHA_SW_SCRDN;
+        const int max_lines = ( ChaTSwitch[ 3 ] - ChaTSwitch[ 1 ] ) / 11;
+        if( ChaSwitchScroll[ ChaCurSwitch ] + max_lines < (int) ChaSwitchText[ ChaCurSwitch ].size() )
+            SndMngr.PlaySound( "IB1P1XX1" );
     }
     else if( !is_reg && IsCurInRect( ChaBSliderPlus, CharacterScreenSkillVisualRow( ChaCurSkill ) * ChaWSkillNextX + ChaX, CharacterScreenSkillVisualRow( ChaCurSkill ) * ChaWSkillNextY + ChaY ) )
     {
         Timer::StartAccelerator( ACCELERATE_CHA_PLUS );
         IfaceHold = IFACE_CHA_PLUS;
+        if( ChaUnspentSkillPoints > 0 )
+            SndMngr.PlaySound( "IB1P1XX1" );
     }
     else if( !is_reg && IsCurInRect( ChaBSliderMinus, CharacterScreenSkillVisualRow( ChaCurSkill ) * ChaWSkillNextX + ChaX, CharacterScreenSkillVisualRow( ChaCurSkill ) * ChaWSkillNextY + ChaY ) )
     {
         Timer::StartAccelerator( ACCELERATE_CHA_MINUS );
         IfaceHold = IFACE_CHA_MINUS;
+        if( ChaSkillUp[ CharacterScreenSkills[ ChaCurSkill ] - SKILL_BEGIN ] )
+            SndMngr.PlaySound( "IB1P1XX1" );
     }
     else if( is_reg && IsCurInRect( ChaBName, ChaX, ChaY ) )
+    {
         IfaceHold = IFACE_CHA_NAME;
+        SndMngr.PlaySound( "IB3P1XX1" );
+    }
     else if( is_reg && IsCurInRect( ChaBAge, ChaX, ChaY ) )
+    {
         IfaceHold = IFACE_CHA_AGE;
+        SndMngr.PlaySound( "IB3P1XX1" );
+    }
     else if( is_reg && IsCurInRect( ChaBSex, ChaX, ChaY ) )
+    {
         IfaceHold = IFACE_CHA_SEX;
+        SndMngr.PlaySound( "IB3P1XX1" );
+    }
     else if( !is_reg && IsCurInRect( ChaWMain, ChaX, ChaY ) )
     {
         ChaVectX = GameOpt.MouseX - ChaX;
@@ -8315,6 +8390,7 @@ void FOClient::ChaLMouseUp( bool is_reg )
     case IFACE_CHA_OK:
         if( !IsCurInRect( ChaBOk, ChaX, ChaY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         if( is_reg )
         {
             if( RegCheckData( RegNewCr ) )
@@ -8334,6 +8410,7 @@ void FOClient::ChaLMouseUp( bool is_reg )
     {
         if( !IsCurInRect( ChaBCancel, ChaX, ChaY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         if( is_reg )
             ShowMainScreen( SCREEN_LOGIN );
         else
@@ -8731,11 +8808,15 @@ void FOClient::ChaAgeLMouseDown()
     {
         Timer::StartAccelerator( ACCELERATE_CHA_AGE_UP );
         IfaceHold = IFACE_CHA_AGE_UP;
+        if( RegNewCr )
+            SndMngr.PlaySound( "IB2P1XX1" );
     }
     else if( IsCurInRect( ChaAgeBDown, ChaAgeX, ChaAgeY ) )
     {
         Timer::StartAccelerator( ACCELERATE_CHA_AGE_DOWN );
         IfaceHold = IFACE_CHA_AGE_DOWN;
+        if( RegNewCr )
+            SndMngr.PlaySound( "IB2P1XX1" );
     }
 }
 
@@ -8922,7 +9003,11 @@ void FOClient::PerkLMouseDown()
             cur_perk = PerkScroll + ( GameOpt.MouseY - PerkWPerks[ 1 ] - PerkY ) / PerkNextY;
 
         if( cur_perk >= 0 && cur_perk < (int) PerkCollection.size() )
+        {
+            if( PerkCurPerk != PerkCollection[ cur_perk ] )
+                SndMngr.PlaySound( "ISDXXXX1" );
             PerkCurPerk = PerkCollection[ cur_perk ];
+        }
         else
             PerkCurPerk = -1;
     }
@@ -8930,16 +9015,26 @@ void FOClient::PerkLMouseDown()
     {
         Timer::StartAccelerator( ACCELERATE_PERK_SCRUP );
         IfaceHold = IFACE_PERK_SCRUP;
+        if( PerkScroll > 0 )
+            SndMngr.PlaySound( "IB1P1XX1" );
     }
     else if( IsCurInRect( PerkBScrDn, PerkX, PerkY ) )
     {
         Timer::StartAccelerator( ACCELERATE_PERK_SCRDOWN );
         IfaceHold = IFACE_PERK_SCRDN;
+        if( PerkScroll < (int) PerkCollection.size() - 1 )
+            SndMngr.PlaySound( "IB1P1XX1" );
     }
     else if( IsCurInRect( PerkBOk, PerkX, PerkY ) )
+    {
         IfaceHold = IFACE_PERK_OK;
+        SndMngr.PlaySound( "IB1P1XX1" );
+    }
     else if( IsCurInRect( PerkBCancel, PerkX, PerkY ) )
+    {
         IfaceHold = IFACE_PERK_CANCEL;
+        SndMngr.PlaySound( "IB1P1XX1" );
+    }
     else
     {
         PerkVectX = GameOpt.MouseX - PerkX;
@@ -8967,6 +9062,7 @@ void FOClient::PerkLMouseUp()
     case IFACE_PERK_OK:
         if( !IsCurInRect( PerkBOk, PerkX, PerkY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         ShowScreen( SCREEN_NONE );
         if( PerkCurPerk >= 0 )
             Net_SendLevelUp( PerkCurPerk );
@@ -8974,6 +9070,7 @@ void FOClient::PerkLMouseUp()
     case IFACE_PERK_CANCEL:
         if( !IsCurInRect( PerkBCancel, PerkX, PerkY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         ShowScreen( SCREEN_NONE );
         break;
     default:
@@ -9512,6 +9609,13 @@ void FOClient::PipLMouseDown()
         PipVectY = GameOpt.MouseY - PipY;
         IfaceHold = IFACE_PIP_MAIN;
     }
+
+    if( IfaceHold == IFACE_PIP_AUTOMAPS || IfaceHold == IFACE_PIP_ARCHIVES || IfaceHold == IFACE_PIP_CLOSE
+        #ifndef FORP_ENGINE
+        || IfaceHold == IFACE_PIP_STATUS
+        #endif
+        )
+        SndMngr.PlaySound( "IB1P1XX1" );
 }
 
 void FOClient::PipLMouseUp()
@@ -9522,6 +9626,7 @@ void FOClient::PipLMouseUp()
     case IFACE_PIP_STATUS:
         if( !IsCurInRect( PipBStatus, PipX, PipY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         PipMode = PIP__STATUS;
         break;
     #endif
@@ -9532,16 +9637,19 @@ void FOClient::PipLMouseUp()
     case IFACE_PIP_AUTOMAPS:
         if( !IsCurInRect( PipBAutomaps, PipX, PipY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         PipMode = PIP__AUTOMAPS;
         break;
     case IFACE_PIP_ARCHIVES:
         if( !IsCurInRect( PipBArchives, PipX, PipY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         PipMode = PIP__ARCHIVES;
         break;
     case IFACE_PIP_CLOSE:
         if( !IsCurInRect( PipBClose, PipX, PipY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         ShowScreen( SCREEN_NONE );
         break;
     default:
