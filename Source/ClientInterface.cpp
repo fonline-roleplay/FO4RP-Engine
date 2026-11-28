@@ -3092,6 +3092,10 @@ void FOClient::IntDraw()
     if( std::find( MessBoxFilters.begin(), MessBoxFilters.end(), FOMB_VIEW ) != MessBoxFilters.end() )
         SprMngr.DrawSprite( IntPBMessFilter3Dn, IntBMessFilter3[ 0 ], IntBMessFilter3[ 1 ] );
 
+    const bool item_pressed = ( IfaceHold == IFACE_INT_ITEM || IntItemRightPressed ) && IsCurInRect( IntBItem );
+    if( item_pressed )
+        SprMngr.DrawSprite( IntBItemPicDn, IntBItem[ 0 ], IntBItem[ 1 ] );
+
     switch( IfaceHold )
     {
     case IFACE_INT_CHAT_FONT:
@@ -3118,9 +3122,6 @@ void FOClient::IntDraw()
     case IFACE_INT_PIP:
         SprMngr.DrawSprite( IntPBPipDn, IntBPip[ 0 ], IntBPip[ 1 ] );
         break;
-    case IFACE_INT_ITEM:
-        SprMngr.DrawSprite( IntBItemPicDn, IntBItem[ 0 ], IntBItem[ 1 ] );
-        break;
     case IFACE_INT_FILTER1:
         SprMngr.DrawSprite( IntPBMessFilter1Dn, IntBMessFilter1[ 0 ], IntBMessFilter1[ 1 ] );
         break;
@@ -3145,10 +3146,18 @@ void FOClient::IntDraw()
     if( IsTurnBased && Chosen->IsRawParam( MODE_END_COMBAT ) )
         SprMngr.DrawSprite( IntBCombatEndPicDown, IntBCombatEnd[ 0 ], IntBCombatEnd[ 1 ] );
 
-    // Item offsets
-    int item_offsx, item_offsy;
-    item_offsx = ( IfaceHold == IFACE_INT_ITEM ? IntBItemOffsX : 0 );
-    item_offsy = ( IfaceHold == IFACE_INT_ITEM ? IntBItemOffsY : 0 );
+    // Some interfaces configure no offset. Still show a pressed state on the item and its labels.
+    const bool custom_item_offset = IntBItemOffsX != 0 || IntBItemOffsY != 0;
+    const int item_offsx = item_pressed ? ( custom_item_offset ? IntBItemOffsX : 1 ) : 0;
+    const int item_offsy = item_pressed ? ( custom_item_offset ? IntBItemOffsY : -2 ) : 0;
+    const auto item_color = [item_pressed]( uint color ) -> uint
+    {
+        if( !item_pressed )
+            return color;
+        if( !color )
+            color = COLOR_IFACE;
+        return color - ( ( color & 0x00FCFCFC ) >> 2 ); // Dim RGB without changing alpha.
+    };
 
     // Item
     if( Chosen->ItemSlotMain->GetId() )
@@ -3157,7 +3166,7 @@ void FOClient::IntDraw()
             ResMngr.GetInvAnim( Chosen->ItemSlotMain->GetPicInv() ),
             IntBItem.L + item_offsx, IntBItem.T + item_offsy,
             (float) IntBItem.W(), (float) IntBItem.H(),
-            false, true, Chosen->ItemSlotMain->GetInvColor() );
+            false, true, item_color( Chosen->ItemSlotMain->GetInvColor() ) );
     }
 
     // Use
@@ -3166,19 +3175,19 @@ void FOClient::IntDraw()
     {
         SpriteInfo* si = SprMngr.GetSpriteInfo( use_anim->GetCurSprId() );
         if( si )
-            SprMngr.DrawSprite( use_anim, IntUseX + item_offsx - si->Width, IntUseY + item_offsy );
+            SprMngr.DrawSprite( use_anim, IntUseX + item_offsx - si->Width, IntUseY + item_offsy, item_color( 0 ) );
     }
 
     // Aim
     if( Chosen->IsAim() )
-        SprMngr.DrawSprite( IntAimPic, IntAimX + item_offsx, IntAimY + item_offsy );
+        SprMngr.DrawSprite( IntAimPic, IntAimX + item_offsx, IntAimY + item_offsy, item_color( 0 ) );
 
     // Ap cost
     uint ap_cost = Chosen->GetUseApCost( Chosen->ItemSlotMain, Chosen->GetFullRate() );
     if( ap_cost )
     {
-        SprMngr.DrawSprite( IntWApCostPicNone, IntWApCost[ 0 ] + item_offsx, IntWApCost[ 1 ] + item_offsy );
-        SprMngr.DrawStr( Rect( IntWApCost, item_offsx + 20, item_offsy ), Str::FormatBuf( "%u", ap_cost ), 0, COLOR_IFACE_FIX, FONT_SAND_NUM );
+        SprMngr.DrawSprite( IntWApCostPicNone, IntWApCost[ 0 ] + item_offsx, IntWApCost[ 1 ] + item_offsy, item_color( 0 ) );
+        SprMngr.DrawStr( Rect( IntWApCost, item_offsx + 20, item_offsy ), Str::FormatBuf( "%u", ap_cost ), 0, item_color( COLOR_IFACE_FIX ), FONT_SAND_NUM );
     }
 
     // Ap
@@ -3237,7 +3246,7 @@ void FOClient::IntDraw()
         if( GameOpt.IndicatorType == INDICATOR_LINES || GameOpt.IndicatorType == INDICATOR_BOTH )
             DrawIndicator( IntWAmmoCount, IntAmmoPoints, COLOR_TEXT_GREEN, Procent( indicator_max, indicator_cur ), IntAmmoTick, true, false );
         if( GameOpt.IndicatorType == INDICATOR_NUMBERS || GameOpt.IndicatorType == INDICATOR_BOTH )
-            SprMngr.DrawStr( Rect( IntWAmmoCountStr, item_offsx, item_offsy ), Str::FormatBuf( "%03d", indicator_cur ), 0, IfaceHold == IFACE_INT_ITEM ? COLOR_TEXT_DGREEN : COLOR_TEXT, FONT_SPECIAL );
+            SprMngr.DrawStr( Rect( IntWAmmoCountStr, item_offsx, item_offsy ), Str::FormatBuf( "%03d", indicator_cur ), 0, item_pressed ? COLOR_TEXT_DGREEN : COLOR_TEXT, FONT_SPECIAL );
     }
     else if( GameOpt.IndicatorType == INDICATOR_LINES || GameOpt.IndicatorType == INDICATOR_BOTH )
     {
@@ -3250,7 +3259,7 @@ void FOClient::IntDraw()
         if( GameOpt.IndicatorType == INDICATOR_LINES || GameOpt.IndicatorType == INDICATOR_BOTH )
             DrawIndicator( IntWWearProcent, IntWearPoints, COLOR_TEXT_RED, item->GetDeteriorationProc(), IntWearTick, true, false );
         if( GameOpt.IndicatorType == INDICATOR_NUMBERS || GameOpt.IndicatorType == INDICATOR_BOTH )
-            SprMngr.DrawStr( Rect( IntWWearProcentStr, item_offsx, item_offsy ), Str::FormatBuf( "%d%%", item->GetDeteriorationProc() ), 0, IfaceHold == IFACE_INT_ITEM ? COLOR_TEXT_DRED : COLOR_TEXT_RED, FONT_SPECIAL );
+            SprMngr.DrawStr( Rect( IntWWearProcentStr, item_offsx, item_offsy ), Str::FormatBuf( "%d%%", item->GetDeteriorationProc() ), 0, item_pressed ? COLOR_TEXT_DRED : COLOR_TEXT_RED, FONT_SPECIAL );
     }
     else if( GameOpt.IndicatorType == INDICATOR_LINES || GameOpt.IndicatorType == INDICATOR_BOTH )
     {
@@ -3289,19 +3298,26 @@ int FOClient::IntLMouseDown()
     if( IsCurInRect( IntBItem, 0, 0 ) )
     {
         IfaceHold = IFACE_INT_ITEM;
+        SndMngr.PlaySound( "IB3P1XX1" );
         return IfaceHold;
     }
 
     // if(!IsCurMode(CUR_DEFAULT) && !IsCurMode(CUR_MOVE)) return 0;
 
     if( IsCurInRect( IntBChangeSlot ) )
+    {
         IfaceHold = IFACE_INT_CHSLOT;
+        SndMngr.PlaySound( "IB2P1XX1" );
+    }
     else if( IsCurInRect( IntBInv ) )
         IfaceHold = IFACE_INT_INV;
     else if( IsCurInRect( IntBMenu ) )
         IfaceHold = IFACE_INT_MENU;
     else if( IsCurInRect( IntBSkill ) )
+    {
         IfaceHold = IFACE_INT_SKILL;
+        SndMngr.PlaySound( "IB2P1XX1" );
+    }
     else if( IsCurInRect( IntBMap ) )
         IfaceHold = IFACE_INT_MAP;
     else if( IsCurInRect( IntBChar ) )
@@ -3331,8 +3347,13 @@ void FOClient::IntRMouseDown()
     IfaceHold = IFACE_NONE;
     if( !Chosen || !IntVisible )
         return;
-    if( IsCurInRect( IntBItem ) && Chosen->NextRateItem( false ) )
-        Net_SendRateItem();
+    if( IsCurInRect( IntBItem ) )
+    {
+        IntItemRightPressed = true;
+        SndMngr.PlaySound( "IB3P1XX1" );
+        if( Chosen->NextRateItem( false ) )
+            Net_SendRateItem();
+    }
 }
 
 void FOClient::IntLMouseUp()
@@ -3343,6 +3364,7 @@ void FOClient::IntLMouseUp()
     if( IfaceHold == IFACE_INT_CHSLOT && IsCurInRect( IntBChangeSlot ) )
     {
         ChosenChangeSlot();
+        SndMngr.PlaySound( "IB2LU1X1" );
     }
     else if( IfaceHold == IFACE_INT_INV && IsCurInRect( IntBInv ) )
     {
@@ -3355,6 +3377,7 @@ void FOClient::IntLMouseUp()
     else if( IfaceHold == IFACE_INT_SKILL && IsCurInRect( IntBSkill ) )
     {
         SboxUseOn.Clear();
+        SndMngr.PlaySound( "IB2LU1X1" );
         ShowScreen( SCREEN__SKILLBOX );
     }
     else if( IfaceHold == IFACE_INT_MAP && IsCurInRect( IntBMap ) )
@@ -3373,6 +3396,7 @@ void FOClient::IntLMouseUp()
     }
     else if( IfaceHold == IFACE_INT_ITEM && IsCurInRect( IntBItem ) )
     {
+        SndMngr.PlaySound( "IB3LU1X1" );
         if( Chosen->GetUse() == USE_RELOAD )
         {
             SetAction( CHOSEN_USE_ITEM, Chosen->ItemSlotMain->GetId(), 0, TARGET_SELF_ITEM, 0, USE_RELOAD );

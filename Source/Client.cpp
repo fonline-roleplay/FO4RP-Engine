@@ -1423,6 +1423,7 @@ void FOClient::ParseMouse()
     {
 		MainWindowMouseEvents.clear();
         IfaceHold = IFACE_NONE;
+        IntItemRightPressed = false;
         MessBoxEditMode = MESSBOX_EDIT_NONE;
         Timer::StartAccelerator( ACCELERATE_NONE );
         if( Script::PrepareContext( ClientFunctions.InputLost, _FUNC_, "Game" ) )
@@ -1613,6 +1614,12 @@ void FOClient::ParseMouse()
         int event = events[ i ];
         int event_button = events[ i + 1 ];
         int event_dy = -events[ i + 2 ];
+
+        const bool right_button_up = event == SDL_MOUSEBUTTONUP && event_button == SDL_BUTTON_RIGHT;
+        const bool hand_slot_released = right_button_up && IntItemRightPressed;
+        // Release the native visual even if a script consumes the event.
+        if( right_button_up )
+            IntItemRightPressed = false;
 
         // Stop video
         if( IsVideoPlayed() )
@@ -2041,13 +2048,15 @@ void FOClient::ParseMouse()
         }
 
         // Right Button Up
-        if( event == SDL_MOUSEBUTTONUP && event_button == SDL_BUTTON_RIGHT )
+        if( right_button_up )
         {
             if( !GetActiveScreen() )
             {
                 switch( GetMainScreen() )
                 {
                 case SCREEN_GAME:
+                    if( hand_slot_released && Chosen && IntVisible && IsCurInRect( IntBItem ) )
+                        SndMngr.PlaySound( "IB3LU1X1" );
                     GameRMouseUp();
                     break;
                 case SCREEN_GLOBAL_MAP:

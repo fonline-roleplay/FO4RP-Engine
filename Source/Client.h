@@ -843,6 +843,7 @@ public:
     int        IntAPstepX, IntAPstepY, IntAPMax;
     AnyFrames* IntBItemPicDn;
     int        IntBItemOffsX, IntBItemOffsY;
+    bool       IntItemRightPressed = false;
     AnyFrames* IntAimPic;
     int        IntAimX, IntAimY;
     int        IntUseX, IntUseY;
