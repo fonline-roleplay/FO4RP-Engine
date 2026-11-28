@@ -2207,6 +2207,11 @@ void FOClient::InvMouseMove()
 // ******************************************************************************************************************************
 // ==============================================================================================================================
 
+bool FOClient::UseCanScrollDown() const
+{
+    return UseHeightItem > 0 && UseScroll < (int) UseCont.size() - UseWInv.H() / UseHeightItem;
+}
+
 void FOClient::UseDraw()
 {
     // Check
@@ -2228,7 +2233,7 @@ void FOClient::UseDraw()
     }
 
     // Scroll down
-    if( UseScroll >= (int) UseCont.size() - UseWInv.H() / UseHeightItem )
+    if( !UseCanScrollDown() )
         SprMngr.DrawSprite( UseBScrDownPicOff, UseBScrDown[ 0 ] + UseX, UseBScrDown[ 1 ] + UseY );
     else
     {
@@ -2266,16 +2271,27 @@ void FOClient::UseLMouseDown()
     }
     else if( IsCurInRect( UseBScrUp, UseX, UseY ) )
     {
-        Timer::StartAccelerator( ACCELERATE_USE_SCRUP );
-        IfaceHold = IFACE_USE_SCRUP;
+        if( UseScroll > 0 )
+        {
+            Timer::StartAccelerator( ACCELERATE_USE_SCRUP );
+            IfaceHold = IFACE_USE_SCRUP;
+            SndMngr.PlaySound( "IB1P1XX1" );
+        }
     }
     else if( IsCurInRect( UseBScrDown, UseX, UseY ) )
     {
-        Timer::StartAccelerator( ACCELERATE_USE_SCRDOWN );
-        IfaceHold = IFACE_USE_SCRDW;
+        if( UseCanScrollDown() )
+        {
+            Timer::StartAccelerator( ACCELERATE_USE_SCRDOWN );
+            IfaceHold = IFACE_USE_SCRDW;
+            SndMngr.PlaySound( "IB1P1XX1" );
+        }
     }
     else if( IsCurInRect( UseBCancel, UseX, UseY ) )
+    {
         IfaceHold = IFACE_USE_CANCEL;
+        SndMngr.PlaySound( "BUTIN2" );
+    }
     else
     {
         UseVectX = GameOpt.MouseX - UseX;
@@ -2317,15 +2333,18 @@ void FOClient::UseLMouseUp()
         if( !IsCurInRect( UseBScrUp, UseX, UseY ) || UseScroll <= 0 )
             break;
         UseScroll--;
+        SndMngr.PlaySound( "IB1LU1X1" );
         break;
     case IFACE_USE_SCRDW:
-        if( !IsCurInRect( UseBScrDown, UseX, UseY ) || UseScroll >= (int) UseCont.size() - UseWInv.H() / UseHeightItem )
+        if( !IsCurInRect( UseBScrDown, UseX, UseY ) || !UseCanScrollDown() )
             break;
         UseScroll++;
+        SndMngr.PlaySound( "IB1LU1X1" );
         break;
     case IFACE_USE_CANCEL:
         if( !IsCurInRect( UseBCancel, UseX, UseY ) )
             break;
+        SndMngr.PlaySound( "BUTOUT2" );
         ShowScreen( SCREEN_NONE );
         break;
     default:
@@ -5968,6 +5987,7 @@ void FOClient::ShowScreen( int screen, int p0, int p1, int p2 )
         InvScroll = 0;
         InvItemInfo = "";
         InvMouseMove();
+        SndMngr.PlaySound( "IB1P1XX1" );
         break;
     case SCREEN__PICKUP:
         SetCurMode( CUR_HAND );

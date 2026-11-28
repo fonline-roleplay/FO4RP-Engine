@@ -793,6 +793,7 @@ public:
     SmthSelected UseSelect;
 
     void UseDraw();
+    bool UseCanScrollDown() const;
     void UseLMouseDown();
     void UseLMouseUp();
     void UseRMouseDown();
