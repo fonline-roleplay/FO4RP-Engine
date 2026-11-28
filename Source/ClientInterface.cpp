@@ -5899,6 +5899,7 @@ void FOClient::ShowMainScreen( int new_screen )
         break;
     case SCREEN_REGISTRATION:
         SetCurMode( CUR_DEFAULT );
+        ChaNumberRolls.clear();
         if( !RegNewCr )
         {
             RegNewCr = new CritterCl();
@@ -6039,6 +6040,7 @@ void FOClient::ShowScreen( int screen, int p0, int p1, int p2 )
         break;
     case SCREEN__CHARACTER:
         SetCurMode( CUR_DEFAULT );
+        ChaNumberRolls.clear();
         memzero( ChaSkillUp, sizeof( ChaSkillUp ) );
         if( Chosen )
             ChaUnspentSkillPoints = Chosen->Params[ ST_UNSPENT_SKILL_POINTS ];
@@ -6118,6 +6120,7 @@ void FOClient::ShowScreen( int screen, int p0, int p1, int p2 )
         break;
     case SCREEN__CHA_AGE:
         SetCurMode( CUR_DEFAULT );
+        ChaNumberRolls.erase( CHA_NUMBER_AGE );
         ChaAgeX = ChaX + ChaAgeWMain[ 0 ];
         ChaAgeY = ChaY + ChaAgeWMain[ 1 ];
         if( !IsMainScreen( SCREEN_REGISTRATION ) )
@@ -7747,6 +7750,46 @@ void FOClient::ChaPrepareSwitch()
 }
 
 #define CHA_PARAM( index )    ( is_reg ? cr->Params[ index ] : cr->GetParam( index ) )
+void FOClient::ChaDrawBigNumber( const Rect& rect, int field, int value, int digits, bool special )
+{
+    static constexpr uint max_step_ms = 150;
+    static constexpr uint min_step_ms = 40;
+    const uint now = Timer::FastTick();
+    auto it = ChaNumberRolls.find( field );
+    if( it == ChaNumberRolls.end() )
+        it = ChaNumberRolls.emplace( field, ChaNumberRoll { value, value, now, 0 } ).first;
+    ChaNumberRoll& roll = it->second;
+
+    // Start one adjacent roll at a time so even a slow frame can't skip a value.
+    if( roll.From != roll.To && now - roll.Start >= roll.Duration )
+        roll.From = roll.To;
+    if( roll.From == roll.To && roll.To != value )
+    {
+        const bool increasing = value > roll.From;
+        const uint remaining = (uint) ( increasing ? (long long) value - roll.From : (long long) roll.From - value );
+        roll.To = roll.From + ( increasing ? 1 : -1 );
+        roll.Start = now;
+        roll.Duration = MAX( min_step_ms, max_step_ms / remaining );
+    }
+
+    char to[ 32 ];
+    Str::Format( to, "%0*d", digits, roll.To );
+    if( special && ( roll.To < 1 || roll.To > 10 ) )
+        Str::ChangeValue( to, 0x10 );
+    if( roll.From == roll.To )
+    {
+        SprMngr.DrawStr( rect, to, FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
+        return;
+    }
+
+    char from[ 32 ];
+    Str::Format( from, "%0*d", digits, roll.From );
+    if( special && ( roll.From < 1 || roll.From > 10 ) )
+        Str::ChangeValue( from, 0x10 );
+    const float progress = (float) ( now - roll.Start ) / roll.Duration;
+    SprMngr.DrawNumberRoll( rect, from, to, progress * progress * ( 3.0f - 2.0f * progress ), roll.To > roll.From, COLOR_IFACE, FONT_BIG_NUM );
+}
+
 void FOClient::ChaDraw( bool is_reg )
 {
     CritterCl* cr = ( is_reg ? RegNewCr : Chosen );
@@ -7887,11 +7930,7 @@ void FOClient::ChaDraw( bool is_reg )
         // Value
         int val = CHA_PARAM( param );
         val = CLAMP( val, 0, 99 );
-        char str[ 32 ];
-        Str::Format( str, "%02d", val );
-        if( val < 1 || val > 10 )
-            Str::ChangeValue( str, 0x10 );
-        SprMngr.DrawStr( Rect( ChaWSpecialValue, ChaX + ChaWSpecialNextX * i, ChaY + ChaWSpecialNextY * i ), str, FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
+        ChaDrawBigNumber( Rect( ChaWSpecialValue, ChaX + ChaWSpecialNextX * i, ChaY + ChaWSpecialNextY * i ), param, val, 2, true );
 
         // Str level
         if( is_reg )
@@ -7906,7 +7945,7 @@ void FOClient::ChaDraw( bool is_reg )
         int unspent = GameOpt.StartSpecialPoints;
         for( uint i = 0, j = (uint) ChaSpecialParams.size(); i < j; i++ )
             unspent -= cr->ParamsReg[ ChaSpecialParams[ i ] ];
-        SprMngr.DrawStr( Rect( RegWUnspentSpecial, ChaX, ChaY ), Str::FormatBuf( "%02d", unspent ), FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
+        ChaDrawBigNumber( Rect( RegWUnspentSpecial, ChaX, ChaY ), CHA_NUMBER_SPECIAL_POINTS, unspent, 2 );
         SprMngr.DrawStr( Rect( RegWUnspentSpecialText, ChaX, ChaY ), MsgGame->GetStr( STR_REG_SPECIAL_SUM ), FT_NOBREAK | FT_CENTERX | FT_CENTERY, COLOR_TEXT_SAND, FONT_FAT );
     }
 
@@ -7958,12 +7997,12 @@ void FOClient::ChaDraw( bool is_reg )
         SprMngr.DrawStr( Rect( ChaWUnspentSPText, ChaX, ChaY ), MsgGame->GetStr( STR_REG_UNSPENT_TAGS ), FT_NOBREAK | FT_CENTERX | FT_CENTERY, COLOR_TEXT_SAND, FONT_FAT );
         int allowed_tag_skills = cr->Params[ TRAIT_SKILLED ] ? 1 : GameOpt.StartTagSkillPoints;
         int free_tag_skill = allowed_tag_skills - ( cr->Params[ TAG_SKILL1 ] ? 1 : 0 ) - ( cr->Params[ TAG_SKILL2 ] ? 1 : 0 ) - ( cr->Params[ TAG_SKILL3 ] ? 1 : 0 ) - ( cr->Params[ TAG_SKILL4 ] ? 1 : 0 );
-        SprMngr.DrawStr( Rect( ChaWUnspentSP, ChaX, ChaY ), Str::FormatBuf( "%02d", free_tag_skill ), FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
+        ChaDrawBigNumber( Rect( ChaWUnspentSP, ChaX, ChaY ), CHA_NUMBER_TAG_SLOTS, free_tag_skill, 2 );
     }
     else
     {
         SprMngr.DrawStr( Rect( ChaWUnspentSPText, ChaX, ChaY ), MsgGame->GetStr( STR_CHA_UNSPENT_SP ), FT_NOBREAK | FT_CENTERX | FT_CENTERY, COLOR_TEXT_SAND, FONT_FAT );
-        SprMngr.DrawStr( Rect( ChaWUnspentSP, ChaX, ChaY ), Str::FormatBuf( "%04d", ChaUnspentSkillPoints ), FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
+        ChaDrawBigNumber( Rect( ChaWUnspentSP, ChaX, ChaY ), CHA_NUMBER_SKILL_POINTS, ChaUnspentSkillPoints, 4 );
     }
 
     // Tips
@@ -8789,9 +8828,7 @@ void FOClient::ChaAgeDraw()
 
     if( !IsMainScreen( SCREEN_REGISTRATION ) || !RegNewCr )
         return;
-    char str[ 16 ];
-    Str::Format( str, "%02d", RegNewCr->ParamsReg[ ST_AGE ] );
-    SprMngr.DrawStr( Rect( ChaAgeWAge, ChaAgeX, ChaAgeY ), str, FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
+    ChaDrawBigNumber( Rect( ChaAgeWAge, ChaAgeX, ChaAgeY ), CHA_NUMBER_AGE, RegNewCr->ParamsReg[ ST_AGE ], 2 );
 }
 
 void FOClient::ChaAgeLMouseDown()

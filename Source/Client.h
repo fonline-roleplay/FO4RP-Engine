@@ -1228,8 +1228,27 @@ public:
     int        RegTraitNextX, RegTraitNextY;
     int        RegTraitNum;
 
+    // Big-number display state
+    enum ChaNumberField
+    {
+        // Nonnegative field IDs are the individual SPECIAL parameter indices.
+        CHA_NUMBER_SPECIAL_POINTS = -1,
+        CHA_NUMBER_TAG_SLOTS = -2,
+        CHA_NUMBER_SKILL_POINTS = -3,
+        CHA_NUMBER_AGE = -4,
+    };
+    struct ChaNumberRoll
+    {
+        int  From;
+        int  To;
+        uint Start;
+        uint Duration;
+    };
+    map< int, ChaNumberRoll > ChaNumberRolls;
+
     // Methods
     bool RegCheckData( CritterCl* newcr );
+    void ChaDrawBigNumber( const Rect& rect, int field, int value, int digits, bool special = false );
     void ChaDraw( bool is_reg );
     void ChaLMouseDown( bool is_reg );
     void ChaLMouseUp( bool is_reg );

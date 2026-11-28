@@ -1062,6 +1062,54 @@ bool SpriteManager::DrawStr( const Rect& r, const char* str, uint flags, uint co
 
 bool SpriteManager::DrawStr( const Rect& r, const char* str, uint flags, uint color, int num_font, int preview_caret, const UIntVec* preview_colors )
 {
+    return DrawStrInternal( r, str, flags, color, num_font, preview_caret, preview_colors );
+}
+
+void SpriteManager::DrawNumberRoll( const Rect& r, const char* from, const char* to, float progress, bool increasing, uint color, int num_font )
+{
+    FontData* font = GetFont( num_font );
+    if( !font )
+        return;
+
+    // Use the glyph bounds, not the layout rect: big-number fonts can have
+    // padding or glyphs that extend above the text origin.
+    Rect clip = r;
+    clip.B = clip.T;
+    for( const char* str : { from, to } )
+    {
+        for( ; *str; ++str )
+        {
+            auto it = font->Letters.find( (uchar) *str );
+            if( it == font->Letters.end() )
+                continue;
+            const Letter& letter = it->second;
+            const int     top = r.T - letter.OffsY - 1;
+            clip.T = MIN( clip.T, top );
+            clip.B = MAX( clip.B, top + letter.H + 2 );
+        }
+    }
+
+    // Identical digits can stay still when their horizontal positions match.
+    bool same_columns = strlen( from ) == strlen( to );
+    for( int i = 0; same_columns && from[ i ]; ++i )
+    {
+        auto old_letter = font->Letters.find( (uchar) from[ i ] );
+        auto new_letter = font->Letters.find( (uchar) to[ i ] );
+        same_columns = old_letter != font->Letters.end() && new_letter != font->Letters.end() &&
+                       old_letter->second.XAdvance == new_letter->second.XAdvance;
+    }
+
+    const int travel = ( clip.B - clip.T ) * ( increasing ? 1 : -1 );
+    const int offset = (int) round( travel * progress );
+    const NumberRollDraw outgoing { clip, -offset, same_columns ? to : NULL, false };
+    const NumberRollDraw incoming { clip, travel - offset, same_columns ? from : NULL, true };
+    DrawStrInternal( r, from, FT_NOBREAK, color, num_font, -1, NULL, &outgoing );
+    DrawStrInternal( r, to, FT_NOBREAK, color, num_font, -1, NULL, &incoming );
+}
+
+bool SpriteManager::DrawStrInternal( const Rect& r, const char* str, uint flags, uint color, int num_font, int preview_caret, const UIntVec* preview_colors,
+                                     const NumberRollDraw* roll )
+{
     // Check
     if( !str || !str[ 0 ] )
         return false;
@@ -1166,6 +1214,26 @@ bool SpriteManager::DrawStr( const Rect& r, const char* str, uint flags, uint co
             float   y1 = texture_uv[ 1 ];
             float   x2 = texture_uv[ 2 ];
             float   y2 = texture_uv[ 3 ];
+
+            if( roll )
+            {
+                const bool stationary = roll->OtherDigits && str_[ i ] == roll->OtherDigits[ i ];
+                y += stationary ? 0 : roll->OffsetY;
+                const int top = MAX( y, roll->Clip.T );
+                const int bottom = MIN( y + h, roll->Clip.B );
+                if( ( stationary && roll->Incoming ) || bottom <= top )
+                {
+                    curx += l.XAdvance;
+                    variable_space = true;
+                    continue;
+                }
+
+                const float uv_per_pixel = ( y2 - y1 ) / h;
+                y1 += ( top - y ) * uv_per_pixel;
+                y2 -= ( y + h - bottom ) * uv_per_pixel;
+                y = top;
+                h = bottom - top;
+            }
 
             vBuffer[ mulpos ].x = (float) x;
             vBuffer[ mulpos ].y = (float) y + h;

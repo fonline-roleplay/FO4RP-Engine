@@ -408,7 +408,16 @@ public:
 
     // Fonts
 private:
+    struct NumberRollDraw
+    {
+        Rect        Clip;
+        int         OffsetY;
+        const char* OtherDigits;
+        bool        Incoming;
+    };
     bool BuildFont( int index, void* pfont, const char* image_name, bool make_gray );
+    bool DrawStrInternal( const Rect& r, const char* str, uint flags, uint color, int num_font, int preview_caret, const UIntVec* preview_colors,
+                          const NumberRollDraw* roll = NULL );
 
 public:
     void SetDefaultFont( int index, uint color );
@@ -417,6 +426,7 @@ public:
     bool LoadFontBMF( int index, const char* font_name );
     bool DrawStr( const Rect& r, const char* str, uint flags, uint color = 0, int num_font = -1 );
     bool DrawStr( const Rect& r, const char* str, uint flags, uint color, int num_font, int preview_caret, const UIntVec* preview_colors = NULL );
+    void DrawNumberRoll( const Rect& r, const char* from, const char* to, float progress, bool increasing, uint color, int num_font );
     int  GetLinesCount( int width, int height, const char* str, int num_font = -1 );
     int  GetLinesHeight( int width, int height, const char* str, int num_font = -1 );
     int  GetLineHeight( int num_font = -1 );
