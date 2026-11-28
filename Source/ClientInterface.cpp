@@ -1805,6 +1805,16 @@ void FOClient::UpdateContLexems( ItemVec& cont, uint item_id, const char* lexems
 // ******************************************************************************************************************************
 // ==============================================================================================================================
 
+bool FOClient::InvCanScrollDown() const
+{
+    if( InvColumns <= 0 || InvHeightItem <= 0 )
+        return false;
+
+    const int visible_rows = InvWInv.H() / InvHeightItem;
+    const int item_rows = ( (int) InvCont.size() + InvColumns - 1 ) / InvColumns;
+    return visible_rows > 0 && InvScroll + visible_rows < item_rows;
+}
+
 void FOClient::InvDraw()
 {
     // Check
@@ -1826,7 +1836,7 @@ void FOClient::InvDraw()
     }
 
     // Scroll down
-    if( InvScroll >= (int) (InvCont.size() - ( InvWInv[ 3 ] - InvWInv[ 1 ] ) / InvHeightItem) / InvColumns)
+    if( !InvCanScrollDown() )
         SprMngr.DrawSprite( InvPBScrDwOff, InvBScrDn[ 0 ] + InvX, InvBScrDn[ 1 ] + InvY );
     else
     {
@@ -1915,6 +1925,7 @@ void FOClient::InvLMouseDown()
 {
     IfaceHold = IFACE_NONE;
     InvHoldId = 0;
+    InvDragSoundActive = false;
     InvFocus = INVF_NONE;
     if( !Chosen )
         return;
@@ -1944,17 +1955,26 @@ void FOClient::InvLMouseDown()
         }
         else if( IsCurInRect( InvBScrUp, InvX, InvY ) )
         {
-            Timer::StartAccelerator( ACCELERATE_INV_SCRUP );
-            IfaceHold = IFACE_INV_SCRUP;
+            if( InvScroll > 0 )
+            {
+                Timer::StartAccelerator( ACCELERATE_INV_SCRUP );
+                IfaceHold = IFACE_INV_SCRUP;
+                SndMngr.PlaySound( "IB1P1XX1" );
+            }
         }
         else if( IsCurInRect( InvBScrDn, InvX, InvY ) )
         {
-            Timer::StartAccelerator( ACCELERATE_INV_SCRDOWN );
-            IfaceHold = IFACE_INV_SCRDW;
+            if( InvCanScrollDown() )
+            {
+                Timer::StartAccelerator( ACCELERATE_INV_SCRDOWN );
+                IfaceHold = IFACE_INV_SCRDW;
+                SndMngr.PlaySound( "IB1P1XX1" );
+            }
         }
         else if( IsCurInRect( InvBOk, InvX, InvY ) )
         {
             IfaceHold = IFACE_INV_OK;
+            SndMngr.PlaySound( "BUTIN2" );
         }
         else
         {
@@ -1983,6 +2003,12 @@ void FOClient::InvLMouseDown()
             }
         }
 
+        if( InvHoldId && IsCurMode( CUR_HAND ) && !Keyb::CtrlDwn && !Keyb::ShiftDwn && !Keyb::AltDwn )
+        {
+            SndMngr.PlaySound( "IPICKUP1" );
+            InvDragSoundActive = true;
+        }
+
         if( IsCurMode( CUR_DEFAULT ) && ( IfaceHold == IFACE_INV_INV || IfaceHold == IFACE_INV_SLOT1 || IfaceHold == IFACE_INV_SLOT2 ||
                                           IfaceHold == IFACE_INV_ARMOR || IfaceHold == IFACE_INV_SLOTS_EXT ) )
             LMenuTryActivate();
@@ -1991,6 +2017,10 @@ void FOClient::InvLMouseDown()
 
 void FOClient::InvLMouseUp()
 {
+    if( InvDragSoundActive && IfaceHold != IFACE_NONE && InvHoldId )
+        SndMngr.PlaySound( "IPUTDOWN" );
+    InvDragSoundActive = false;
+
     if( !Chosen )
         return;
     if( (IsCurMode( CUR_HAND ) || Keyb::ShiftDwn || Keyb::CtrlDwn || Keyb::AltDwn) && ( IfaceHold == IFACE_INV_INV || IfaceHold == IFACE_INV_SLOT1 || IfaceHold == IFACE_INV_SLOT2 || IfaceHold == IFACE_INV_ARMOR || IfaceHold == IFACE_INV_SLOTS_EXT ) )
@@ -2121,15 +2151,22 @@ void FOClient::InvLMouseUp()
     else if( IfaceHold == IFACE_INV_SCRUP && IsCurInRect( InvBScrUp, InvX, InvY ) )
     {
         if( InvScroll > 0 )
+        {
             InvScroll--;
+            SndMngr.PlaySound( "IB1LU1X1" );
+        }
     }
     else if( IfaceHold == IFACE_INV_SCRDW && IsCurInRect( InvBScrDn, InvX, InvY ) )
     {
-        if( InvScroll < (int) (InvCont.size() - InvWInv.H() / InvHeightItem) / InvColumns)
+        if( InvCanScrollDown() )
+        {
             InvScroll++;
+            SndMngr.PlaySound( "IB1LU1X1" );
+        }
     }
     else if( IfaceHold == IFACE_INV_OK && IsCurInRect( InvBOk, InvX, InvY ) )
     {
+        SndMngr.PlaySound( "BUTOUT2" );
         ShowScreen( SCREEN_NONE );
     }
 

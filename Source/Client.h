@@ -751,6 +751,7 @@ public:
     AnyFrames* InvPWMain, * InvPBOkDw, * InvPBOkUp, * InvPBScrUpDw, * InvPBScrUpUp,
     * InvPBScrUpOff, * InvPBScrDwDw, * InvPBScrDwUp, * InvPBScrDwOff;
     uint       InvHoldId;
+    bool       InvDragSoundActive = false;
     string     InvItemInfo;
     int        InvItemInfoScroll, InvItemInfoMaxScroll;
     int        InvScroll;
@@ -774,6 +775,7 @@ public:
     SlotExtVec SlotsExt;
 
     void InvDraw();
+    bool InvCanScrollDown() const;
     void InvMouseMove();
     void InvLMouseDown();
     void InvLMouseUp();
