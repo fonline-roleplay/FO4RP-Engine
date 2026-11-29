@@ -2948,6 +2948,9 @@ void FOClient::NetProcess()
         case NETMSG_REMOVE_CRITTER:
             Net_OnRemoveCritter();
             break;
+        case NETMSG_CRITTER_HEARD_ONLY:
+            Net_OnCritterHeardOnly();
+            break;
         case NETMSG_SOME_ITEM:
             Net_OnSomeItem();
             break;
@@ -3808,7 +3811,8 @@ void FOClient::Net_OnAddCritter( bool is_npc )
         cr->Anim2Life = anim2life;
         cr->Anim2Knockout = anim2ko;
         cr->Anim2Dead = anim2dead;
-        cr->Flags = flags;
+        cr->Flags = flags & ~NET_CRITTER_HEARD_ONLY;
+        cr->HeardOnly = FLAG( flags, NET_CRITTER_HEARD_ONLY );
         cr->Multihex = multihex;
         memcpy( cr->Params, params, sizeof( params ) );
 
@@ -3859,6 +3863,27 @@ void FOClient::Net_OnAddCritter( bool is_npc )
         for( int i = 0; i < MAX_PARAMS; i++ )
             cr->ChangeParam( i );
         cr->ProcessChangedParams();
+    }
+}
+
+void FOClient::Net_OnCritterHeardOnly()
+{
+    uint id;
+    uchar heard_only;
+    Bin >> id;
+    Bin >> heard_only;
+    CHECK_IN_BUFF_ERROR;
+
+    CritterCl* cr = GetCritter( id );
+    const bool new_state = heard_only != 0;
+    if( !cr || cr->HeardOnly == new_state )
+        return;
+
+    cr->HeardOnly = new_state;
+    if( Script::PrepareContext( ClientFunctions.CritterVisibilityChanged, _FUNC_, "Critter visibility" ) )
+    {
+        Script::SetArgObject( cr );
+        Script::RunPrepared();
     }
 }
 
@@ -9755,6 +9780,7 @@ bool FOClient::ReloadScripts()
         { &ClientFunctions.InputLost, "input_lost", "void %s()" },
         { &ClientFunctions.CritterIn, "critter_in", "void %s(CritterCl&)" },
         { &ClientFunctions.CritterOut, "critter_out", "void %s(CritterCl&)" },
+        { &ClientFunctions.CritterVisibilityChanged, "critter_visibility_changed", "void %s(CritterCl&)" },
         { &ClientFunctions.ItemMapIn, "item_map_in", "void %s(ItemCl&)" },
         { &ClientFunctions.ItemMapChanged, "item_map_changed", "void %s(ItemCl&,ItemCl&)" },
         { &ClientFunctions.ItemMapOut, "item_map_out", "void %s(ItemCl&)" },

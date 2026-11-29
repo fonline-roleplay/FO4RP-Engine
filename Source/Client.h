@@ -146,6 +146,7 @@ public:
     void Net_OnLoginSuccess();
     void Net_OnAddCritter( bool is_npc );
     void Net_OnRemoveCritter();
+    void Net_OnCritterHeardOnly();
     void Net_OnText();
     void Net_OnTextMsg( bool with_lexems );
     void Net_OnMapText();

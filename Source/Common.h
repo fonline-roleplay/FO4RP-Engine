@@ -273,6 +273,7 @@ struct ClientScriptFunctions
     int InputLost;
     int CritterIn;
     int CritterOut;
+    int CritterVisibilityChanged;
     int ItemMapIn;
     int ItemMapChanged;
     int ItemMapOut;

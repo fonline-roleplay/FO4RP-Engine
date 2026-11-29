@@ -7,7 +7,7 @@
 /* Base                                                                 */
 /************************************************************************/
 
-#define FO_PROTOCOL_VERSION                   ( 0xF0F9 ) // FOnline Protocol Version
+#define FO_PROTOCOL_VERSION                   ( 0xF0FA ) // FOnline Protocol Version
 #define MAKE_NETMSG_HEADER( number )    ( (uint) ( ( 0x5EAD << 17 ) | ( number << 8 ) | ( 0xAA ) ) )
 #define PING_CLIENT_LIFE_TIME                 ( 15000 )  // Time to ping client life
 
@@ -1197,4 +1197,9 @@ enum ManagedFileState
 // uint data_len
 // uchar[data_len] data
 // ////////////////////////////////////////////////////////////////////////
+// Observer-specific presentation bit carried in ADD_PLAYER / ADD_NPC flags.
+#define NET_CRITTER_HEARD_ONLY                 ( 0x00400000 )
+#define NETMSG_CRITTER_HEARD_ONLY              MAKE_NETMSG_HEADER( 176 )
+#define NETMSG_CRITTER_HEARD_ONLY_SIZE         ( sizeof( uint ) * 2 + sizeof( uchar ) )
+
 #endif // __NET_PROTOCOL__

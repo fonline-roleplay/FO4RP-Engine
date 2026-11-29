@@ -170,6 +170,7 @@ public:
 
     void SyncLockCritters( bool self_critters, bool only_players );
     void ProcessVisibleCritters();
+    void UpdateCritterDetection( Critter* target, bool detected, bool heard_only = false );
     void ProcessVisibleItems();
     void ProcessVisibleItemVec( ItemPtrVec& items );
     void ViewMap( Map* map, int look, ushort hx, ushort hy, int dir );
@@ -816,6 +817,8 @@ public:
     int ScreenCallbackBindId;
 
     uint LastVisionRefreshTick;
+    UIntSet HeardOnlyCritters;
+    void SetCritterHeardOnly( uint id, bool heard_only, bool notify );
 
     Client();
     ~Client();

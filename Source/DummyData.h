@@ -432,6 +432,7 @@ struct Critter
     int  NameColor;
     int  ContourColor;
     int  Layers3d;
+    bool HeardOnly;
     #endif
 
     int  Data;

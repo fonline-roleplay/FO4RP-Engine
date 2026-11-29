@@ -523,6 +523,8 @@ bool BufferManager::NeedProcess()
         return ( NETMSG_SCORES_SIZE + bufReadPos <= bufEndPos );
     case NETMSG_SEND_LOOK_DATA:
         return (NETMSG_SEND_LOOK_DATA_SIZE + bufReadPos <= bufEndPos);
+    case NETMSG_CRITTER_HEARD_ONLY:
+        return ( NETMSG_CRITTER_HEARD_ONLY_SIZE + bufReadPos <= bufEndPos );
     default:
         break;
     }
@@ -796,6 +798,9 @@ void BufferManager::SkipMsg( uint msg )
         break;
     case NETMSG_SEND_LOOK_DATA:
         size = NETMSG_SEND_LOOK_DATA_SIZE;
+        break;
+    case NETMSG_CRITTER_HEARD_ONLY:
+        size = NETMSG_CRITTER_HEARD_ONLY_SIZE;
         break;
 
     case NETMSG_CHECK_UID0:

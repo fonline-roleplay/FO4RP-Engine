@@ -397,6 +397,8 @@ public:
         RefCounter--;
         if( RefCounter <= 0 ) delete this;
     }
+
+    bool HeardOnly = false;
 };
 
 typedef map< uint, CritterCl*, less< uint > > CritMap;

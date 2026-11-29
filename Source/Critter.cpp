@@ -291,6 +291,26 @@ void Critter::SyncLockCritters( bool self_critters, bool only_players )
     }
 }
 
+void Critter::UpdateCritterDetection( Critter* target, bool detected, bool heard_only )
+{
+    if( detected )
+    {
+        const bool added = target->AddCrIntoVisVec( this );
+        if( IsPlayer() )
+            ( (Client*) this )->SetCritterHeardOnly( target->GetId(), heard_only, !added );
+        if( added )
+        {
+            Send_AddCritter( target );
+            EventShowCritter( target );
+        }
+    }
+    else if( target->DelCrFromVisVec( this ) )
+    {
+        Send_RemoveCritter( target );
+        EventHideCritter( target );
+    }
+}
+
 void Critter::ProcessVisibleCritters()
 {
     if( IsNotValid )
@@ -373,42 +393,10 @@ void Critter::ProcessVisibleCritters()
             cr->Data.Look.GetMixed( map->Data.Look, crlook );
             crlook.InitCritter( *cr );
 
-            bool allow_self = LookData::CheckLook( *map, look, crlook ).IsLook;
-            bool allow_opp = LookData::CheckLook( *map, crlook, look ).IsLook;
-
-            if( allow_self )
-            {
-                if( cr->AddCrIntoVisVec( this ) )
-                {
-                    Send_AddCritter( cr );
-                    EventShowCritter( cr );
-                }
-            }
-            else
-            {
-                if( cr->DelCrFromVisVec( this ) )
-                {
-                    Send_RemoveCritter( cr );
-                    EventHideCritter( cr );
-                }
-            }
-
-            if( allow_opp )
-            {
-                if( AddCrIntoVisVec( cr ) )
-                {
-                    cr->Send_AddCritter( this );
-                    cr->EventShowCritter( this );
-                }
-            }
-            else
-            {
-                if( DelCrFromVisVec( cr ) )
-                {
-                    cr->Send_RemoveCritter( this );
-                    cr->EventHideCritter( this );
-                }
-            }
+            const auto self_detection = LookData::CheckLook( *map, look, crlook );
+            const auto opp_detection = LookData::CheckLook( *map, crlook, look );
+            UpdateCritterDetection( cr, self_detection.IsView || self_detection.IsHear, self_detection.IsHear && !self_detection.IsView );
+            cr->UpdateCritterDetection( this, opp_detection.IsView || opp_detection.IsHear, opp_detection.IsHear && !opp_detection.IsView );
 
             if( show_cr )
             {
@@ -1083,6 +1071,8 @@ void Critter::ClearVisible()
     }
     VisCrSelf.clear();
     VisCrSelfMap.clear();
+    if( IsPlayer() )
+        ( (Client*) this )->HeardOnlyCritters.clear();
 
     VisCr1.clear();
     VisCr2.clear();
@@ -3849,7 +3839,8 @@ void Client::Send_AddCritter( Critter* cr )
     Bout << cr->Data.Anim2Life;
     Bout << cr->Data.Anim2Knockout;
     Bout << cr->Data.Anim2Dead;
-    Bout << cr->Flags;
+    const uint flags = cr->Flags | ( cr != this && HeardOnlyCritters.count( cr->GetId() ) ? NET_CRITTER_HEARD_ONLY : 0 );
+    Bout << flags;
     Bout << cr->Data.Multihex;
 
     if( is_npc )
@@ -3887,12 +3878,26 @@ void Client::Send_AddCritter( Critter* cr )
 
 void Client::Send_RemoveCritter( Critter* cr )
 {
+    HeardOnlyCritters.erase( cr->GetId() );
     if( IsSendDisabled() || IsOffline() )
         return;
 
     BOUT_BEGIN( this );
     Bout << NETMSG_REMOVE_CRITTER;
     Bout << cr->GetId();
+    BOUT_END( this );
+}
+
+void Client::SetCritterHeardOnly( uint id, bool heard_only, bool notify )
+{
+    const bool changed = heard_only ? HeardOnlyCritters.insert( id ).second : HeardOnlyCritters.erase( id ) != 0;
+    if( !changed || !notify || IsSendDisabled() || IsOffline() )
+        return;
+
+    BOUT_BEGIN( this );
+    Bout << NETMSG_CRITTER_HEARD_ONLY;
+    Bout << id;
+    Bout << (uchar) heard_only;
     BOUT_END( this );
 }
 
