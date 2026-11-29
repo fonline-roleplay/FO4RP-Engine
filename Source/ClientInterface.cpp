@@ -553,7 +553,6 @@ int FOClient::InitIface()
     ConsoleLastKeyText = "";
     ConsoleStr = "";
     ConsolePreviewText.clear();
-    ConsolePreviewSayType = -1;
     ConsolePreviewColors.clear();
     ConsoleCur = 0;
     ConsoleHistoryCur = 0;
@@ -2383,21 +2382,14 @@ void FOClient::UseMouseMove()
 // ==============================================================================================================================
 bool FOClient::ConsoleActive;
 
-static uchar GetConsoleSayType()
-{
-    return Keyb::CtrlDwn ? SAY_SHOUT : Keyb::AltDwn ? SAY_WHISP : Keyb::ShiftDwn ? SAY_RADIO : SAY_NORM;
-}
-
 const UIntVec* FOClient::GetConsolePreviewColors()
 {
     if( ConsoleStr.empty() || !ClientFunctions.ChatInputPreview )
         return NULL;
 
-    const int say_type = GetConsoleSayType();
-    if( ConsolePreviewText != ConsoleStr || ConsolePreviewSayType != say_type )
+    if( ConsolePreviewText != ConsoleStr )
     {
         ConsolePreviewText = ConsoleStr;
-        ConsolePreviewSayType = say_type;
         ConsolePreviewColors.clear();
         if( CScriptArray* colors = Script::CreateArray( "uint[]" ) )
         {
@@ -2405,7 +2397,7 @@ const UIntVec* FOClient::GetConsolePreviewColors()
             {
                 ScriptString* text = new ScriptString( ConsoleStr );
                 Script::SetArgObject( text );
-                Script::SetArgUInt( say_type );
+                Script::SetArgUInt( SAY_NORM );
                 Script::SetArgObject( colors );
                 if( Script::RunPrepared() )
                     Script::AssignScriptArrayInVector( ConsolePreviewColors, colors );
@@ -2526,7 +2518,7 @@ void FOClient::ConsoleKeyDown( uchar dik, const char* dik_text )
         }
         ConsoleHistoryCur = (int) ConsoleHistory.size();
 
-        Net_SendText( ConsoleStr.c_str(), GetConsoleSayType() );
+        Net_SendText( ConsoleStr.c_str(), SAY_NORM );
 
         ConsoleStr = "";
         ConsoleCur = 0;
@@ -6097,6 +6089,7 @@ void FOClient::ShowScreen( int screen, int p0, int p1, int p2 )
         break;
     case SCREEN__SPLIT:
         SetCurMode( CUR_DEFAULT );
+        SplitRoll = NumberRoll { (double) SplitValue, SplitValue, 0, 0 };
         break;
     case SCREEN__TIMER:
         SetCurMode( CUR_DEFAULT );
@@ -7390,8 +7383,10 @@ void FOClient::SboxLMouseDown()
         IfaceHold = IFACE_SBOX_MAIN;
     }
 
-    if( IfaceHold != IFACE_NONE && IfaceHold != IFACE_SBOX_MAIN )
+    if( IfaceHold == IFACE_SBOX_CANCEL )
         SndMngr.PlaySound( "IB1P1XX1" );
+    else if( IfaceHold != IFACE_NONE && IfaceHold != IFACE_SBOX_MAIN )
+        SndMngr.PlaySound( SND_BUTTON2_IN );
 }
 
 void FOClient::SboxLMouseUp()
@@ -7428,7 +7423,7 @@ void FOClient::SboxLMouseUp()
             return;
         }
 
-        SndMngr.PlaySound( "IB1LU1X1" );
+        SndMngr.PlaySound( SND_BUTTON2_OUT );
         if( ShowScreenType )
         {
             if( ShowScreenNeedAnswer )
@@ -7749,6 +7744,25 @@ void FOClient::ChaPrepareSwitch()
     }
 }
 
+static void DrawBigNumberRoll( const Rect& rect, int from_value, int to_value, int digits, float progress, bool special = false )
+{
+    char to[ 32 ];
+    Str::Format( to, "%0*d", digits, to_value );
+    if( special && ( to_value < 1 || to_value > 10 ) )
+        Str::ChangeValue( to, 0x10 );
+    if( from_value == to_value )
+    {
+        SprMngr.DrawStr( rect, to, FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
+        return;
+    }
+
+    char from[ 32 ];
+    Str::Format( from, "%0*d", digits, from_value );
+    if( special && ( from_value < 1 || from_value > 10 ) )
+        Str::ChangeValue( from, 0x10 );
+    SprMngr.DrawNumberRoll( rect, from, to, progress * progress * ( 3.0f - 2.0f * progress ), to_value > from_value, COLOR_IFACE, FONT_BIG_NUM );
+}
+
 #define CHA_PARAM( index )    ( is_reg ? cr->Params[ index ] : cr->GetParam( index ) )
 void FOClient::ChaDrawBigNumber( const Rect& rect, int field, int value, int digits, bool special )
 {
@@ -7757,37 +7771,23 @@ void FOClient::ChaDrawBigNumber( const Rect& rect, int field, int value, int dig
     const uint now = Timer::FastTick();
     auto it = ChaNumberRolls.find( field );
     if( it == ChaNumberRolls.end() )
-        it = ChaNumberRolls.emplace( field, ChaNumberRoll { value, value, now, 0 } ).first;
-    ChaNumberRoll& roll = it->second;
+        it = ChaNumberRolls.emplace( field, NumberRoll { (double) value, value, now, 0 } ).first;
+    NumberRoll& roll = it->second;
 
     // Start one adjacent roll at a time so even a slow frame can't skip a value.
     if( roll.From != roll.To && now - roll.Start >= roll.Duration )
         roll.From = roll.To;
     if( roll.From == roll.To && roll.To != value )
     {
-        const bool increasing = value > roll.From;
-        const uint remaining = (uint) ( increasing ? (long long) value - roll.From : (long long) roll.From - value );
-        roll.To = roll.From + ( increasing ? 1 : -1 );
+        const bool increasing = value > roll.To;
+        const uint remaining = (uint) std::abs( (long long) value - roll.To );
+        roll.To += increasing ? 1 : -1;
         roll.Start = now;
         roll.Duration = MAX( min_step_ms, max_step_ms / remaining );
     }
 
-    char to[ 32 ];
-    Str::Format( to, "%0*d", digits, roll.To );
-    if( special && ( roll.To < 1 || roll.To > 10 ) )
-        Str::ChangeValue( to, 0x10 );
-    if( roll.From == roll.To )
-    {
-        SprMngr.DrawStr( rect, to, FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
-        return;
-    }
-
-    char from[ 32 ];
-    Str::Format( from, "%0*d", digits, roll.From );
-    if( special && ( roll.From < 1 || roll.From > 10 ) )
-        Str::ChangeValue( from, 0x10 );
-    const float progress = (float) ( now - roll.Start ) / roll.Duration;
-    SprMngr.DrawNumberRoll( rect, from, to, progress * progress * ( 3.0f - 2.0f * progress ), roll.To > roll.From, COLOR_IFACE, FONT_BIG_NUM );
+    const float progress = roll.From != roll.To ? (float) ( now - roll.Start ) / roll.Duration : 0.0f;
+    DrawBigNumberRoll( rect, (int) roll.From, roll.To, digits, progress, special );
 }
 
 void FOClient::ChaDraw( bool is_reg )
@@ -9995,8 +9995,7 @@ void FOClient::PupDraw()
     else if( IfaceHold == IFACE_PUP_SCRUP1 )
         SprMngr.DrawSprite( PupPBScrUpOn1, PupBScrUp1[ 0 ] + PupX, PupBScrUp1[ 1 ] + PupY );
 
-    int count_items = (int) Chosen->GetItemsCountInv();
-    if( PupScroll1 >= count_items - ( PupWCont1[ 3 ] - PupWCont1[ 1 ] ) / PupHeightItem1 )
+    if( !PupCanScrollDown( true ) )
         SprMngr.DrawSprite( PupPBScrDwOff1, PupBScrDw1[ 0 ] + PupX, PupBScrDw1[ 1 ] + PupY );
     else if( IfaceHold == IFACE_PUP_SCRDOWN1 )
         SprMngr.DrawSprite( PupPBScrDwOn1, PupBScrDw1[ 0 ] + PupX, PupBScrDw1[ 1 ] + PupY );
@@ -10007,8 +10006,7 @@ void FOClient::PupDraw()
     else if( IfaceHold == IFACE_PUP_SCRUP2 )
         SprMngr.DrawSprite( PupPBScrUpOn2, PupBScrUp2[ 0 ] + PupX, PupBScrUp2[ 1 ] + PupY );
 
-    count_items = (int) PupCont2.size();
-    if( PupScroll2 >= count_items - ( PupWCont2[ 3 ] - PupWCont2[ 1 ] ) / PupHeightItem2 )
+    if( !PupCanScrollDown( false ) )
         SprMngr.DrawSprite( PupPBScrDwOff2, PupBScrDw2[ 0 ] + PupX, PupBScrDw2[ 1 ] + PupY );
     else if( IfaceHold == IFACE_PUP_SCRDOWN2 )
         SprMngr.DrawSprite( PupPBScrDwOn2, PupBScrDw2[ 0 ] + PupX, PupBScrDw2[ 1 ] + PupY );
@@ -10032,9 +10030,17 @@ void FOClient::PupDraw()
 	ContainerDraw(Rect(PupWCont2, PupX, PupY), PupHeightItem2, PupScroll2, PupCont2, 0, PupColumns2, PupItemPadX2);
 }
 
+bool FOClient::PupCanScrollDown( bool player_pane )
+{
+    if( player_pane )
+        return PupHeightItem1 > 0 && PupScroll1 < (int) Chosen->GetItemsCountInv() - PupWCont1.H() / PupHeightItem1;
+    return PupHeightItem2 > 0 && PupScroll2 < (int) PupCont2.size() - PupWCont2.H() / PupHeightItem2;
+}
+
 void FOClient::PupLMouseDown()
 {
     PupHoldId = 0;
+    PupDragSoundActive = false;
     IfaceHold = IFACE_NONE;
     if( !Chosen )
         return;
@@ -10097,12 +10103,34 @@ void FOClient::PupLMouseDown()
         IfaceHold = IFACE_NONE;
         LMenuTryActivate();
     }
+
+    if( ( IfaceHold == IFACE_PUP_CONT1 || IfaceHold == IFACE_PUP_CONT2 ) && IsCurMode( CUR_HAND ) &&
+        !Keyb::CtrlDwn && !Keyb::ShiftDwn && !Keyb::AltDwn )
+    {
+        SndMngr.PlaySound( "IPICKUP1" );
+        PupDragSoundActive = true;
+    }
+    else if( IfaceHold == IFACE_PUP_OK )
+    {
+        SndMngr.PlaySound( SND_BUTTON3_IN );
+    }
+    else if( IfaceHold == IFACE_PUP_SCRCR_L || IfaceHold == IFACE_PUP_SCRCR_R ||
+             ( IfaceHold == IFACE_PUP_TAKEALL && PupTransferType != TRANSFER_CRIT_STEAL && !PupCont2.empty() ) ||
+             ( IfaceHold == IFACE_PUP_SCRUP1 && PupScroll1 > 0 ) || ( IfaceHold == IFACE_PUP_SCRUP2 && PupScroll2 > 0 ) ||
+             ( IfaceHold == IFACE_PUP_SCRDOWN1 && PupCanScrollDown( true ) ) || ( IfaceHold == IFACE_PUP_SCRDOWN2 && PupCanScrollDown( false ) ) )
+    {
+        SndMngr.PlaySound( "IB1P1XX1" );
+    }
 }
 
 void FOClient::PupLMouseUp()
 {
     if( !Chosen )
         IfaceHold = IFACE_NONE;
+
+    if( PupDragSoundActive && ( IfaceHold == IFACE_PUP_CONT1 || IfaceHold == IFACE_PUP_CONT2 ) && PupHoldId )
+        SndMngr.PlaySound( "IPUTDOWN" );
+    PupDragSoundActive = false;
 
     switch( IfaceHold )
     {
@@ -10144,6 +10172,7 @@ void FOClient::PupLMouseUp()
     {
         if( !IsCurInRect( PupBOk, PupX, PupY ) )
             break;
+        SndMngr.PlaySound( SND_BUTTON3_OUT );
         ShowScreen( SCREEN_NONE );
     }
     break;
@@ -10159,7 +10188,7 @@ void FOClient::PupLMouseUp()
     {
         if( !IsCurInRect( PupBScrDw1, PupX, PupY ) )
             break;
-        if( PupScroll1 < (int) Chosen->GetItemsCountInv() - ( PupWCont2[ 3 ] - PupWCont2[ 1 ] ) / PupHeightItem2 )
+        if( PupCanScrollDown( true ) )
             PupScroll1++;
     }
     break;
@@ -10175,7 +10204,7 @@ void FOClient::PupLMouseUp()
     {
         if( !IsCurInRect( PupBScrDw2, PupX, PupY ) )
             break;
-        if( PupScroll2 < (int) PupCont2.size() - ( PupWCont1[ 3 ] - PupWCont1[ 1 ] ) / PupHeightItem1 )
+        if( PupCanScrollDown( false ) )
             PupScroll2++;
     }
     break;
@@ -10185,6 +10214,8 @@ void FOClient::PupLMouseUp()
             break;
         if( !IsCurInRect( PupBTakeAll, PupX, PupY ) )
             break;
+        if( !PupCont2.empty() )
+            SndMngr.PlaySound( "IB1LU1X1" );
         SetAction( CHOSEN_TAKE_ALL );
     }
     break;
@@ -10204,6 +10235,7 @@ void FOClient::PupLMouseUp()
         CritterCl* cr = PupGetLootCrit( PupScrollCrit );
         if( !cr )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         SetAction( CHOSEN_PICK_CRIT, cr->GetId(), 0 );
     }
     break;
@@ -10223,6 +10255,7 @@ void FOClient::PupLMouseUp()
         CritterCl* cr = PupGetLootCrit( PupScrollCrit );
         if( !cr )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         SetAction( CHOSEN_PICK_CRIT, cr->GetId(), 0 );
     }
     break;
@@ -11213,7 +11246,37 @@ void FOClient::SplitDraw()
 
     SprMngr.DrawStr( Rect( SplitWTitle, SplitX, SplitY ), MsgGame->GetStr( STR_SPLIT_TITLE ), FT_NOBREAK | FT_CENTERX | FT_CENTERY, COLOR_TEXT_SAND, FONT_FAT );
     SprMngr.DrawStr( Rect( SplitBAll, SplitX, SplitY - ( IfaceHold == IFACE_SPLIT_ALL ? 1 : 0 ) ), MsgGame->GetStr( STR_SPLIT_ALL ), FT_NOBREAK | FT_CENTERX | FT_CENTERY, COLOR_TEXT_SAND, FONT_FAT );
-    SprMngr.DrawStr( Rect( SplitWValue, SplitX, SplitY ), Str::FormatBuf( "%05d", SplitValue ), FT_NOBREAK, COLOR_IFACE, FONT_BIG_NUM );
+    SplitDrawValue();
+}
+
+void FOClient::SplitDrawValue()
+{
+    static constexpr double step_ms = 45.0;
+    static constexpr double min_roll_ms = 150.0;
+    static constexpr double max_roll_ms = 650.0;
+    const Rect rect( SplitWValue, SplitX, SplitY );
+    const uint now = Timer::FastTick();
+    const uint elapsed = now - SplitRoll.Start;
+    double position = SplitRoll.To;
+    if( elapsed < SplitRoll.Duration )
+        position = SplitRoll.From + ( SplitRoll.To - SplitRoll.From ) * ( (double) elapsed / SplitRoll.Duration );
+    else
+        SplitRoll.Duration = 0;
+
+    if( SplitRoll.To != SplitValue )
+    {
+        const double duration = std::abs( SplitValue - position ) * step_ms;
+        SplitRoll = NumberRoll { position, SplitValue, now, (uint) CLAMP( duration, min_roll_ms, max_roll_ms ) };
+    }
+
+    if( position == SplitRoll.To )
+        DrawBigNumberRoll( rect, SplitRoll.To, SplitRoll.To, 5, 0.0f );
+    else
+    {
+        const bool increasing = position < SplitRoll.To;
+        const int from = (int) ( increasing ? floor( position ) : ceil( position ) );
+        DrawBigNumberRoll( rect, from, from + ( increasing ? 1 : -1 ), 5, (float) std::abs( position - from ) );
+    }
 }
 
 void FOClient::SplitKeyDown( uchar dik, const char* dik_text )
@@ -11304,11 +11367,15 @@ void FOClient::SplitLMouseDown()
     {
         Timer::StartAccelerator( ACCELERATE_SPLIT_UP );
         IfaceHold = IFACE_SPLIT_UP;
+        if( SplitValue < SplitMaxValue )
+            SndMngr.PlaySound( "IB1P1XX1" );
     }
     else if( IsCurInRect( SplitBDown, SplitX, SplitY ) )
     {
         Timer::StartAccelerator( ACCELERATE_SPLIT_DOWN );
         IfaceHold = IFACE_SPLIT_DOWN;
+        if( SplitValue > SplitMinValue )
+            SndMngr.PlaySound( "IB1P1XX1" );
     }
     else if( IsCurInRect( SplitBAll, SplitX, SplitY ) )
         IfaceHold = IFACE_SPLIT_ALL;
@@ -11322,6 +11389,11 @@ void FOClient::SplitLMouseDown()
         SplitVectY = GameOpt.MouseY - SplitY;
         IfaceHold = IFACE_SPLIT_MAIN;
     }
+
+    if( IfaceHold == IFACE_SPLIT_ALL || IfaceHold == IFACE_SPLIT_DONE )
+        SndMngr.PlaySound( SND_BUTTON3_IN );
+    else if( IfaceHold == IFACE_SPLIT_CANCEL )
+        SndMngr.PlaySound( "IB1P1XX1" );
 }
 
 void FOClient::SplitLMouseUp()
@@ -11343,6 +11415,7 @@ void FOClient::SplitLMouseUp()
     case IFACE_SPLIT_ALL:
         if( !IsCurInRect( SplitBAll, SplitX, SplitY ) )
             break;
+        SndMngr.PlaySound( SND_BUTTON3_OUT );
         SplitValue = SplitMaxValue;
         if( SplitValue >= MAX_SPLIT_VALUE )
             SplitValue = MAX_SPLIT_VALUE - 1;
@@ -11350,11 +11423,13 @@ void FOClient::SplitLMouseUp()
     case IFACE_SPLIT_DONE:
         if( !IsCurInRect( SplitBDone, SplitX, SplitY ) )
             break;
+        SndMngr.PlaySound( SND_BUTTON3_OUT );
         SplitClose( true );
         break;
     case IFACE_SPLIT_CANCEL:
         if( !IsCurInRect( SplitBCancel, SplitX, SplitY ) )
             break;
+        SndMngr.PlaySound( "IB1LU1X1" );
         SplitClose( false );
         break;
     default:

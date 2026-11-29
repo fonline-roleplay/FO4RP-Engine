@@ -727,7 +727,6 @@ public:
     static bool ConsoleActive;
     string      ConsoleStr;
     string      ConsolePreviewText;
-    int         ConsolePreviewSayType;
     UIntVec     ConsolePreviewColors;
     uint        ConsoleCur;
     StrVec      ConsoleHistory;
@@ -1229,6 +1228,14 @@ public:
     int        RegTraitNum;
 
     // Big-number display state
+    struct NumberRoll
+    {
+        double From;
+        int    To;
+        uint   Start;
+        uint   Duration;
+    };
+
     enum ChaNumberField
     {
         // Nonnegative field IDs are the individual SPECIAL parameter indices.
@@ -1237,14 +1244,7 @@ public:
         CHA_NUMBER_SKILL_POINTS = -3,
         CHA_NUMBER_AGE = -4,
     };
-    struct ChaNumberRoll
-    {
-        int  From;
-        int  To;
-        uint Start;
-        uint Duration;
-    };
-    map< int, ChaNumberRoll > ChaNumberRolls;
+    map< int, NumberRoll > ChaNumberRolls;
 
     // Methods
     bool RegCheckData( CritterCl* newcr );
@@ -1411,6 +1411,7 @@ public:
     * PupBNextCritLeftPicUp, * PupBNextCritLeftPicDown,
     * PupBNextCritRightPicUp, * PupBNextCritRightPicDown;
     uint   PupHoldId;
+    bool   PupDragSoundActive = false;
     int    PupScroll1, PupScroll2, PupScrollCrit;
     int    PupX, PupY;
     int    PupVectX, PupVectY;
@@ -1430,6 +1431,7 @@ public:
     void       PupMouseMove();
     void       PupLMouseDown();
     void       PupLMouseUp();
+    bool       PupCanScrollDown( bool player_pane );
     void       PupRMouseDown();
     void       PupTransfer( uint item_id, uint cont, uint count );
     CritVec&   PupGetLootCrits();
@@ -1532,12 +1534,14 @@ public:
                SplitWValue, SplitBDone, SplitBCancel;
     uint       SplitItemId, SplitCont;
     int        SplitValue, SplitMinValue, SplitMaxValue;
+    NumberRoll SplitRoll {};
     bool       SplitValueKeyPressed;
     int        SplitParentScreen;
 
     void SplitStart( Item* item, int to_cont );
     void SplitClose( bool change );
     void SplitDraw();
+    void SplitDrawValue();
     void SplitKeyDown( uchar dik, const char* dik_text );
     void SplitLMouseDown();
     void SplitLMouseUp();
