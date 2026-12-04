@@ -1001,6 +1001,7 @@ bool FOServer::SScriptFunc::Item_LockerOpen( Item* item )
     SETFLAG( item->Data.LockerCondition, LOCKER_ISOPEN );
     if( item->IsDoor() )
     {
+        const bool refresh_vision = item->RefreshDoorViewBlock() && FLAG( GameOpt.LookChecks, LOOK_CHECK_LOOK_DATA );
         bool recache_block = false;
         bool recache_shoot = false;
         if( !item->Proto->Door_NoBlockMove )
@@ -1016,7 +1017,7 @@ bool FOServer::SScriptFunc::Item_LockerOpen( Item* item )
         if( !item->Proto->Door_NoBlockLight )
             SETFLAG( item->Data.Flags, ITEM_LIGHT_THRU );
 
-        if( item->Accessory == ITEM_ACCESSORY_HEX && ( recache_block || recache_shoot ) )
+        if( item->Accessory == ITEM_ACCESSORY_HEX && ( recache_block || recache_shoot || refresh_vision ) )
         {
             Map* map = MapMngr.GetMap( item->AccHex.MapId );
             if( map )
@@ -1027,6 +1028,8 @@ bool FOServer::SScriptFunc::Item_LockerOpen( Item* item )
                     map->RecacheHexBlock( item->AccHex.HexX, item->AccHex.HexY );
                 else if( recache_shoot )
                     map->RecacheHexShoot( item->AccHex.HexX, item->AccHex.HexY );
+                if( refresh_vision )
+                    map->RefreshVision();
             }
         }
     }
@@ -1047,6 +1050,7 @@ bool FOServer::SScriptFunc::Item_LockerClose( Item* item )
     UNSETFLAG( item->Data.LockerCondition, LOCKER_ISOPEN );
     if( item->IsDoor() )
     {
+        const bool refresh_vision = item->RefreshDoorViewBlock() && FLAG( GameOpt.LookChecks, LOOK_CHECK_LOOK_DATA );
         bool recache_block = false;
         bool recache_shoot = false;
         if( !item->Proto->Door_NoBlockMove )
@@ -1062,7 +1066,7 @@ bool FOServer::SScriptFunc::Item_LockerClose( Item* item )
         if( !item->Proto->Door_NoBlockLight )
             UNSETFLAG( item->Data.Flags, ITEM_LIGHT_THRU );
 
-        if( item->Accessory == ITEM_ACCESSORY_HEX && ( recache_block || recache_shoot ) )
+        if( item->Accessory == ITEM_ACCESSORY_HEX && ( recache_block || recache_shoot || refresh_vision ) )
         {
             Map* map = MapMngr.GetMap( item->AccHex.MapId );
             if( map )
@@ -1071,6 +1075,8 @@ bool FOServer::SScriptFunc::Item_LockerClose( Item* item )
                     map->SetHexFlag( item->AccHex.HexX, item->AccHex.HexY, FH_BLOCK_ITEM );
                 if( recache_shoot )
                     map->SetHexFlag( item->AccHex.HexX, item->AccHex.HexY, FH_NRAKE_ITEM );
+                if( refresh_vision )
+                    map->RefreshVision();
             }
         }
     }
@@ -1171,6 +1177,14 @@ void FOServer::SScriptFunc::Item_set_Flags( Item* item, uint value )
     uint old = item->Data.Flags;
     item->Data.Flags = value;
     Map* map = NULL;
+
+    if( item->Accessory == ITEM_ACCESSORY_HEX && FLAG( GameOpt.LookChecks, LOOK_CHECK_LOOK_DATA ) &&
+        FLAG( old ^ value, ITEM_VIEW_BLOCKS | ITEM_HEAR_BLOCK ) )
+    {
+        map = MapMngr.GetMap( item->AccHex.MapId );
+        if( map )
+            map->RefreshVision();
+    }
 
     // Recalculate view for this item
     if( ( old & ( ITEM_HIDDEN | ITEM_ALWAYS_VIEW | ITEM_TRAP ) ) != ( value & ( ITEM_HIDDEN | ITEM_ALWAYS_VIEW | ITEM_TRAP ) ) )

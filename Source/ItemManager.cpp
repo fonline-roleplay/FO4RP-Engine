@@ -734,6 +734,7 @@ bool ItemManager::LoadAllItemsFile( void* f, int version )
         item->Accessory = acc;
         memcpy( item->AccBuffer, acc_buf, sizeof( acc_buf ) );
         item->Data = data;
+        item->RefreshDoorViewBlock();
         if( lexems[ 0 ] )
             item->SetLexems( lexems );
 

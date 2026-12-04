@@ -83,6 +83,7 @@ void Item::Init( ProtoItem* proto )
         if( !Proto->Door_NoBlockLight )
             UNSETFLAG( Data.Flags, ITEM_LIGHT_THRU );
         Data.LockerCondition = Proto->Locker_Condition;
+        RefreshDoorViewBlock();
         break;
     case  ITEM_TYPE_CONTAINER:
         Data.LockerCondition = Proto->Locker_Condition;
@@ -289,6 +290,22 @@ void Item::EventWalk( Critter* cr, bool entered, uchar dir )
     Script::RunPrepared();
 }
 #endif // FONLINE_SERVER
+
+bool Item::RefreshDoorViewBlock()
+{
+    if( !IsDoor() || !Proto->IsViewBlocks() )
+        return false;
+
+    const bool blocks_view = LockerIsClose();
+    if( IsViewBlocks() == blocks_view )
+        return false;
+
+    if( !blocks_view )
+        UNSETFLAG( Data.Flags, ITEM_VIEW_BLOCKS );
+    else
+        SETFLAG( Data.Flags, ITEM_VIEW_BLOCKS );
+    return true;
+}
 
 void Item::SetSortValue( ItemPtrVec& items )
 {

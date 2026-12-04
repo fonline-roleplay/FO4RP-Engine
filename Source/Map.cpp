@@ -294,6 +294,7 @@ bool Map::Generate()
         item->Data.LockerId = mobj.MItem.LockerDoorId;
         item->Data.LockerCondition = mobj.MItem.LockerCondition;
         item->Data.LockerComplexity = mobj.MItem.LockerComplexity;
+        item->RefreshDoorViewBlock();
         if( item->IsDoor() && FLAG( item->Data.LockerCondition, LOCKER_ISOPEN ) )
         {
             if( !item->Proto->Door_NoBlockMove )

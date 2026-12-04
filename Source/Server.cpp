@@ -720,13 +720,17 @@ void FOServer::Logic_Work( void* data )
 
             if( map->IsRefreshVision() && ( Timer::FastTick() - map->LastVisionRefreshTick ) >= 500 )
             {
-                CrVec& critters = map->GetCrittersNoLock();
-                for( uint i = 0, iend = critters.size(); i < iend; i++ )
-                {
-                    critters[i]->ProcessVisibleCritters();
-                    critters[i]->ProcessVisibleItems();
-                }
                 map->RefreshVisionCompleted();
+                CrVec critters;
+                map->GetCritters( critters, true );
+                for( Critter* cr : critters )
+                {
+                    if( !cr->IsNotValid && cr->GetMap() == map->GetId() )
+                    {
+                        cr->ProcessVisibleCritters();
+                        cr->ProcessVisibleItems();
+                    }
+                }
             }
 
 			// Npc proccess:

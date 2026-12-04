@@ -495,6 +495,7 @@ public:
 
     bool IsViewBlocks() const { return FLAG( Data.Flags, ITEM_VIEW_BLOCKS ); }
     bool IsHearBlocks() const { return FLAG( Data.Flags, ITEM_HEAR_BLOCK ); }
+    bool RefreshDoorViewBlock();
 
     bool IsPassed()           { return FLAG( Data.Flags, ITEM_NO_BLOCK ) && FLAG( Data.Flags, ITEM_SHOOT_THRU ); }
     bool IsRaked()            { return FLAG( Data.Flags, ITEM_SHOOT_THRU ); }
